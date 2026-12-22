@@ -117,3 +117,65 @@ test( 'the root keeps display attributes and drops the rest', () => {
 test( 'text in a token is kept as written, spaces included', () => {
 	assert.equal( shown( '<mo>&nbsp;</mo><mtext>a  b</mtext>' ), math( '<mo>&nbsp;</mo><mtext>a  b</mtext>' ) );
 } );
+
+test( 'the limits of a sum stay above and below it, unless the formula says otherwise', () => {
+	assert.equal(
+		shown( '<munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover><munder><mo movablelimits="true">lim</mo><mi>x</mi></munder>' ),
+		math( '<munderover><mo movablelimits="false">∑</mo><mi>i</mi><mi>n</mi></munderover><munder><mo movablelimits="true">lim</mo><mi>x</mi></munder>' )
+	);
+} );
+
+test( 'a bar over letters and a line under them become borders as wide as the letters', () => {
+	assert.equal(
+		shown( '<mover><mrow><mi>X</mi><mi>Y</mi></mrow><mo accent="false">¯</mo></mover><munder><mi>x</mi><mo>_</mo></munder>' ),
+		math( '<menclose notation="top"><mrow><mi>X</mi><mi>Y</mi></mrow></menclose><menclose notation="bottom"><mi>x</mi></menclose>' )
+	);
+} );
+
+test( 'an accent saved as a combining character becomes the character Chrome draws over the letter', () => {
+	assert.equal(
+		shown( '<mover accent="true"><mi>a</mi><mo>\u20D7</mo></mover><mover accent="true"><mi>i</mi><mo>^</mo></mover>' ),
+		math( '<mover accent="true"><mi>a</mi><mo>→</mo></mover><mover accent="true"><mi>i</mi><mo>^</mo></mover>' )
+	);
+} );
+
+function arrowParts( inner ) {
+	const holder = window.document.createElement( 'div' );
+
+	holder.innerHTML = shown( inner );
+
+	const table = holder.querySelector( 'mtable' );
+	const [ over, arrow, under ] = [ ...table.children ].map( row => row.firstElementChild );
+
+	return {
+		table: table.getAttribute( 'class' ),
+		over: over.innerHTML,
+		arrow: arrow.getAttribute( 'class' ),
+		picture: /^background-image: url\("data:image\/svg\+xml,%3Csvg/.test( arrow.getAttribute( 'style' ) ),
+		space: arrow.innerHTML,
+		under: under.innerHTML
+	};
+}
+
+test( 'an arrow with a condition becomes a table: the condition, an arrow drawn across the cell, a phantom below', () => {
+	assert.deepEqual( arrowParts( '<mover><mo>→</mo><msub><mi>MnO</mi><mn>2</mn></msub></mover>' ), {
+		table: 'c54-math__arrow-with-conditions',
+		over: '<mstyle scriptlevel="+1"><msub><mi>MnO</mi><mn>2</mn></msub></mstyle>',
+		arrow: 'c54-math__arrow c54-math__arrow_right',
+		picture: true,
+		space: '<mspace width="1.8em" height="0.5em" depth="0.2em"></mspace>',
+		under: '<mphantom><mstyle scriptlevel="+1"><msub><mi>MnO</mi><mn>2</mn></msub></mstyle></mphantom>'
+	} );
+} );
+
+test( 'conditions above and below an arrow, and below only, keep their places', () => {
+	const both = arrowParts( '<munderover><mo>⇌</mo><mi>heat</mi><mi>catalyst</mi></munderover>' );
+	const below = arrowParts( '<munder><mo>←</mo><mi>heat</mi></munder>' );
+
+	assert.deepEqual( [ both.over, both.arrow, both.under ], [
+		'<mstyle scriptlevel="+1"><mi>catalyst</mi></mstyle>', 'c54-math__arrow c54-math__arrow_equilibrium', '<mstyle scriptlevel="+1"><mi>heat</mi></mstyle>'
+	] );
+	assert.deepEqual( [ below.over, below.arrow, below.under ], [
+		'<mphantom><mstyle scriptlevel="+1"><mi>heat</mi></mstyle></mphantom>', 'c54-math__arrow c54-math__arrow_left', '<mstyle scriptlevel="+1"><mi>heat</mi></mstyle>'
+	] );
+} );

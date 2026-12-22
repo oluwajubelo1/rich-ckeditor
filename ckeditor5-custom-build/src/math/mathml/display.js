@@ -45,6 +45,54 @@ const NAMED_SPACES = {
 	thickmathspace: 5, verythickmathspace: 6, veryverythickmathspace: 7
 };
 
+// Chrome doesn't stretch an operator sideways, so an arrow with a condition above or below it is drawn as a
+// picture across a table cell, and a bar over letters or a line under them as a border.
+const DRAWN_ARROWS = {
+	'→': 'right', '⟶': 'right', '⇀': 'right', '⇁': 'right',
+	'←': 'left', '⟵': 'left', '↼': 'left', '↽': 'left',
+	'↔': 'both', '⟷': 'both',
+	'⇌': 'equilibrium', '⇄': 'equilibrium',
+	'⇋': 'equilibrium-reverse', '⇆': 'equilibrium-reverse',
+	'⇒': 'double-right', '⟹': 'double-right',
+	'⇐': 'double-left', '⟸': 'double-left',
+	'⇔': 'double-both', '⟺': 'double-both'
+};
+
+// Positions in percent stretch with the cell; the heads, drawn as markers, keep their size. The pictures are set
+// from here rather than from the CSS, because the build's CSS minifier drops markers it can't see are used.
+const ARROW_PICTURES = ( () => {
+	const pen = "fill='none' stroke='black' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'";
+	const head = path => `<marker id='h' markerWidth='12' markerHeight='13' refX='10' refY='6.5' orient='auto-start-reverse' ` +
+		`markerUnits='userSpaceOnUse'><path d='${ path }' ${ pen }/></marker>`;
+	const line = ( x1, y, x2, ends = '' ) => `<line x1='${ x1 }' y1='${ y }' x2='${ x2 }' y2='${ y }' stroke='black' stroke-width='1' ${ ends }/>`;
+	const picture = ( path, lines ) => `<svg xmlns='http://www.w3.org/2000/svg'><defs>${ head( path ) }</defs>${ lines }</svg>`;
+	const full = 'M2.5 3 L10 6.5 L2.5 10';
+	const end = "marker-end='url(#h)'";
+	const bothEnds = "marker-start='url(#h)' marker-end='url(#h)'";
+	const hidden = "stroke-opacity='0'";
+
+	return {
+		'right': picture( full, line( '0', '50%', '100%', end ) ),
+		'left': picture( full, line( '100%', '50%', '0', end ) ),
+		'both': picture( full, line( '0', '50%', '100%', bothEnds ) ),
+		// Right harpoon over left harpoon, and the other way round: one barb, turned with the line.
+		'equilibrium': picture( 'M2.5 3 L10 6.5', line( '0', '32%', '100%', end ) + line( '100%', '68%', '0', end ) ),
+		'equilibrium-reverse': picture( 'M2.5 10 L10 6.5', line( '100%', '32%', '0', end ) + line( '0', '68%', '100%', end ) ),
+		'double-right': picture( 'M1.5 1.5 L10 6.5 L1.5 11.5', line( '0', '34%', '97%' ) + line( '0', '66%', '97%' ) + line( '0', '50%', '100%', `${ hidden } ${ end }` ) ),
+		'double-left': picture( 'M1.5 1.5 L10 6.5 L1.5 11.5', line( '3%', '34%', '100%' ) + line( '3%', '66%', '100%' ) + line( '100%', '50%', '0', `${ hidden } ${ end }` ) ),
+		'double-both': picture( 'M1.5 1.5 L10 6.5 L1.5 11.5', line( '3%', '34%', '97%' ) + line( '3%', '66%', '97%' ) + line( '0', '50%', '100%', `${ hidden } ${ bothEnds }` ) )
+	};
+} )();
+
+const OVER_BARS = new Set( [ '\u00AF', '\u203E', '\u0304', '\u0305' ] );
+const UNDER_BARS = new Set( [ '_', '\u0332', '\u203E' ] );
+
+// WIRIS saves some accents as combining characters, which Chrome draws beside the letter instead of over it.
+const SPACING_ACCENTS = {
+	'\u20D7': '\u2192', '\u20D6': '\u2190', '\u20E1': '\u2194', '\u0302': '\u02C6', '\u0303': '\u02DC', '\u0307': '\u02D9',
+	'\u0308': '\u00A8', '\u0301': '\u00B4', '\u0300': '\u0060', '\u030C': '\u02C7', '\u0306': '\u02D8', '\u030A': '\u02DA'
+};
+
 const TABLE_LINE = /^(solid|dashed)$/;
 const ALIGNMENT = /^(left|center|right)$/;
 
@@ -140,6 +188,14 @@ function build( node, target ) {
 		return token( node, children, target );
 	}
 
+	if ( name === 'munder' || name === 'mover' || name === 'munderover' ) {
+		const drawn = underOver( name, withoutMarks( children ), target );
+
+		if ( drawn ) {
+			return drawn;
+		}
+	}
+
 	const kept = KEPT.has( name );
 	const element = target.createElementNS( MATHML, kept ? name : 'mrow' );
 
@@ -150,7 +206,60 @@ function build( node, target ) {
 		drawTableLines( node, element );
 	}
 
+	// WIRIS draws the limits of a sum or an integral above and below it, also inside a line of text.
+	if ( ( name === 'munder' || name === 'mover' || name === 'munderover' ) && isOperator( element.firstElementChild ) &&
+		!element.firstElementChild.hasAttribute( 'movablelimits' ) ) {
+		element.firstElementChild.setAttribute( 'movablelimits', 'false' );
+	}
+
 	return element;
+}
+
+const isOperator = element => element?.localName === 'mo';
+const textOf = element => element.textContent.trim();
+
+function underOver( name, [ base, first, second ], target ) {
+	if ( !base || !first ) {
+		return null;
+	}
+
+	if ( isOperator( base ) && DRAWN_ARROWS[ textOf( base ) ] ) {
+		const over = name === 'munder' ? null : ( name === 'mover' ? first : second );
+		const under = name === 'mover' ? null : first;
+
+		return over || under ? arrowWithConditions( DRAWN_ARROWS[ textOf( base ) ], over, under, target ) : null;
+	}
+
+	if ( name === 'mover' && isOperator( first ) && OVER_BARS.has( textOf( first ) ) ) {
+		return create( target, 'menclose', { notation: 'top' }, [ base ] );
+	}
+
+	if ( name === 'munder' && isOperator( first ) && UNDER_BARS.has( textOf( first ) ) ) {
+		return create( target, 'menclose', { notation: 'bottom' }, [ base ] );
+	}
+
+	return null;
+}
+
+// A table of one column: the condition above, the arrow, the condition below. The arrow's cell is as wide as
+// the widest condition, and the CSS draws the arrow across it. A missing condition is copied as a phantom so
+// the arrow stays on the middle line of the text.
+function arrowWithConditions( kind, over, under, target ) {
+	const condition = content => create( target, 'mstyle', { scriptlevel: '+1' }, [ content ] );
+	const phantom = content => create( target, 'mphantom', {}, [ condition( content.cloneNode( true ) ) ] );
+	const row = cell => create( target, 'mtr', {}, [ cell ] );
+	const arrow = create( target, 'mtd', {
+		class: `c54-math__arrow c54-math__arrow_${ kind }`,
+		style: `background-image: url("data:image/svg+xml,${ encodeURIComponent( ARROW_PICTURES[ kind ] ) }")`
+	}, [
+		create( target, 'mspace', { width: '1.8em', height: '0.5em', depth: '0.2em' }, [] )
+	] );
+
+	return create( target, 'mtable', { class: 'c54-math__arrow-with-conditions' }, [
+		row( create( target, 'mtd', {}, [ over ? condition( over ) : phantom( under ) ] ) ),
+		row( arrow ),
+		row( create( target, 'mtd', {}, [ under ? condition( under ) : phantom( over ) ] ) )
+	] );
 }
 
 function copyAttributes( source, element ) {
@@ -265,10 +374,13 @@ function token( source, children, target ) {
 	const element = target.createElementNS( MATHML, source.localName );
 	const text = children.map( child => child.nodeType === TEXT_NODE ? child.data : '' ).join( '' );
 	const styled = styledLetters( text.trim(), source.getAttribute( 'mathvariant' ) );
+	const accent = source.localName === 'mo' && SPACING_ACCENTS[ text.trim() ];
 
 	copyAttributes( source, element );
 
-	if ( styled ) {
+	if ( accent ) {
+		element.append( accent );
+	} else if ( styled ) {
 		// Bold, italic and bold-italic letters Unicode has no character for keep the attribute for the CSS.
 		element.removeAttribute( 'mathvariant' );
 		element.append( styled );
