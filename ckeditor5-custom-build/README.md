@@ -14,9 +14,17 @@ formula to change it. Formulas pasted as WIRIS pictures open there too, and stay
 
 ```bash
 npm install
-npm run build      # writes build/ckeditor.js
+npm run build      # writes build/ckeditor.js and build/formulas.js
 npm test           # unit tests, plus editor tests that open build/ckeditor.js in Chrome
 ```
+
+`build/formulas.js` shows saved formulas on pages without the editor, such as a list of questions, the way the
+editor shows them. It is 21 KB, loads on its own and adds one global, `C54Formulas`:
+
+- `showFormulas( element )` redraws every formula under the element.
+- `watchFormulas( element )` does the same for formulas added later, and returns a function that stops it.
+
+Formulas inside an editor (`.ck`) are left to the editor.
 
 The editor tests need Chrome. If it is not in the usual place, set `CHROME_PATH`.
 

@@ -5,6 +5,7 @@ import { toWidget } from '@ckeditor/ckeditor5-widget/src/utils';
 import { buildMathml, splitMathml, isChemistry } from './mathml/markup.js';
 import { displayMathml } from './mathml/display.js';
 
+import './theme/display.css';
 import './theme/math.css';
 
 export const MATH_MODEL_ELEMENT = 'c54Math';
