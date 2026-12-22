@@ -113,3 +113,46 @@ test( 'a saved formula cannot run script or load pictures in the editor', async 
 	assert.deepEqual( shown, { pictures: 0, attributes: [], text: 'a' } );
 	assert.equal( await page.evaluate( () => window.formulaRan ), undefined );
 } );
+
+test( 'an arrow with a condition is drawn as wide as the condition, with its head', async () => {
+	const arrow = await show(
+		`<p><math class="wrs_chemistry" ${ NS }><mi>A</mi><mover><mo>→</mo><mtext>concentrated acid</mtext></mover><mi>B</mi></math></p>`,
+		rendering => {
+			const cell = rendering.querySelector( '.c54-math__arrow' );
+
+			return {
+				widerThanCondition: cell.getBoundingClientRect().width >= rendering.querySelector( 'mtext' ).getBoundingClientRect().width,
+				picture: decodeURIComponent( getComputedStyle( cell ).backgroundImage ).includes( "marker-end='url(#h)'" )
+			};
+		}
+	);
+
+	assert.deepEqual( arrow, { widerThanCondition: true, picture: true } );
+} );
+
+test( 'a bar over letters spans all of them', async () => {
+	const bar = await show(
+		`<p><math ${ NS }><mover><mrow><mi>X</mi><mi>Y</mi><mi>Z</mi></mrow><mo accent="false">¯</mo></mover></math></p>`,
+		rendering => {
+			const menclose = rendering.querySelector( 'menclose' );
+			const letters = menclose.firstElementChild.getBoundingClientRect();
+
+			return { line: getComputedStyle( menclose ).borderTopStyle, spans: menclose.getBoundingClientRect().width >= letters.width };
+		}
+	);
+
+	assert.deepEqual( bar, { line: 'solid', spans: true } );
+} );
+
+test( 'the limits of a sum sit above and below it, as WIRIS drew them', async () => {
+	const limits = await show(
+		`<p>Text <math ${ NS }><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow><mn>4</mn></munderover><mi>n</mi></math> text</p>`,
+		rendering => {
+			const [ sum, below, above ] = [ ...rendering.querySelector( 'munderover' ).children ].map( child => child.getBoundingClientRect() );
+
+			return { below: below.top >= sum.bottom - 2, above: above.bottom <= sum.top + 2 };
+		}
+	);
+
+	assert.deepEqual( limits, { below: true, above: true } );
+} );
