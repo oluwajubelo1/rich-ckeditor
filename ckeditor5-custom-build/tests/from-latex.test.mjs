@@ -114,6 +114,16 @@ test( 'saving: only the attributes that change the drawing are written', () => {
 	assert.doesNotMatch( saved, /\b(style|class|stretchy="true"|form|fence|lspace|rspace|movablelimits|separator|scriptlevel)=/ );
 } );
 
+test( 'saving: two or three primes typed in the field save as one mark', () => {
+	assert.equal( save( 'f^{\\doubleprime}' ), wiris( '<msup><mi>f</mi><mo>″</mo></msup>' ) );
+	assert.equal( save( 'f^{\\tripleprime}' ), wiris( '<msup><mi>f</mi><mo>‴</mo></msup>' ) );
+} );
+
+test( 'saving: an enclosure saves without the drawing options MathLive writes for it', () => {
+	assert.equal( save( '\\enclose{horizontalstrike}[shadow="none",solid currentColor]{II}' ),
+		wiris( '<menclose notation="horizontalstrike"><mi>I</mi><mi>I</mi></menclose>' ) );
+} );
+
 test( 'saving: text is escaped, and its single letters stay upright', () => {
 	assert.equal( save( '\\text{a<b \\& c>d}' ),
 		wiris( '<mi mathvariant="normal">a</mi><mo>&lt;</mo><mi mathvariant="normal">b</mi><mo>&nbsp;</mo><mo>&amp;</mo><mo>&nbsp;</mo>' +

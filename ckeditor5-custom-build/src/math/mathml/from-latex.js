@@ -16,7 +16,10 @@ const MACROS = {
 	'\\capitalDifferentialD': '\\mathrm{D}',
 	'\\exponentialE': '\\mathrm{e}',
 	'\\imaginaryI': '\\mathrm{i}',
-	'\\imaginaryJ': '\\mathrm{j}'
+	'\\imaginaryJ': '\\mathrm{j}',
+	// Typing two primes, as in f'', writes \doubleprime.
+	'\\doubleprime': '\\dprime',
+	'\\tripleprime': '\\trprime'
 };
 
 // A chemistry formula draws bare letters upright, so \mathit has to survive into the MathML as a mark.
@@ -30,6 +33,9 @@ const TEXT_COMMAND = /^\\(?:text[a-z]*|mbox|operatorname\*?)\s*\{/;
 
 const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{([^{}]*)\}/g;
 
+// MathLive writes its drawing options for \enclose in brackets, which Temml would read as part of the formula.
+const ENCLOSE_OPTIONS = /\\enclose\{([^{}]*)\}\[[^\]]*\]/g;
+
 /**
  * Turns LaTeX from the formula window into the MathML we save.
  *
@@ -39,7 +45,8 @@ const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{([^{}]*)\}/g;
  * @throws {Error} When the LaTeX can't be drawn.
  */
 export function latexToMathml( latex, { chemistry = false, display = false, parseHtml = parseWithDomParser } = {} ) {
-	const markup = temml.renderToString( spaceCommasBetweenNumbers( latex.replace( PLACEHOLDER, '{$1}' ) ), {
+	const tex = latex.replace( PLACEHOLDER, '{$1}' ).replace( ENCLOSE_OPTIONS, '\\enclose{$1}' );
+	const markup = temml.renderToString( spaceCommasBetweenNumbers( tex ), {
 		annotate: false,
 		throwOnError: true,
 		macros: chemistry ? { ...MACROS, ...CHEMISTRY_MACROS } : { ...MACROS },

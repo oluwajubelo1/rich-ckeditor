@@ -1,5 +1,7 @@
 import { MathfieldElement, convertLatexToMarkup } from './mathlive.js';
-import { MATH_PALETTES, CHEMISTRY_PALETTE, CHEMISTRY_SHORTCUTS, faceLatex } from './palettes.js';
+import { MATH_PALETTES, CHEMISTRY_PALETTE, MATH_SHORTCUTS, CHEMISTRY_SHORTCUTS, faceLatex } from './palettes.js';
+import { toFieldLatex, fromFieldLatex } from './fieldlatex.js';
+import { endsConditionOverBareArrow, followsSuperscript, makeRoomForColumn } from './fieldmodel.js';
 
 import '../theme/formulawindow.css';
 
@@ -68,10 +70,10 @@ export default class FormulaWindow {
 
 		document.body.appendChild( element );
 		this._configureField( chemistry );
-		this._field.setValue( latex, LOAD_OPTIONS );
+		this._field.setValue( toFieldLatex( latex ), LOAD_OPTIONS );
 		this._field.executeCommand( 'moveToMathfieldEnd' );
 		// MathLive writes the LaTeX its own way; comparing with this tells whether the person changed anything.
-		this._session.baseline = this._field.getValue( 'latex' );
+		this._session.baseline = this._fieldLatex();
 		this._latexInput.value = this._session.baseline;
 		this._field.focus();
 
@@ -108,7 +110,11 @@ export default class FormulaWindow {
 	 * @returns {string}
 	 */
 	getLatex() {
-		return this._session && this._session.editedInLatexView ? this._latexInput.value : this._field.getValue( 'latex' );
+		return this._session && this._session.editedInLatexView ? this._latexInput.value : this._fieldLatex();
+	}
+
+	_fieldLatex() {
+		return fromFieldLatex( this._field.getValue( 'latex' ) );
 	}
 
 	_submit() {
@@ -126,18 +132,15 @@ export default class FormulaWindow {
 	_configureField( chemistry ) {
 		const field = this._field;
 
-		// MathLive only gives these out once the field is on the page.
-		if ( !this._defaultShortcuts ) {
-			this._defaultShortcuts = field.inlineShortcuts;
-		}
-
 		field.macros = { ...field.macros, ...FIELD_MACROS };
 		field.mathVirtualKeyboardPolicy = 'manual';
 		field.menuItems = [];
 		// A space typed between terms is kept, as WIRIS kept it.
 		field.mathModeSpace = '\\ ';
 		field.letterShapeStyle = chemistry ? 'upright' : 'tex';
-		field.inlineShortcuts = chemistry ? CHEMISTRY_SHORTCUTS : this._defaultShortcuts;
+		field.inlineShortcuts = chemistry ? CHEMISTRY_SHORTCUTS : MATH_SHORTCUTS;
+		// MathLive would leave a power after its first digit, saving x^12 as x¹2.
+		field.smartSuperscript = false;
 	}
 
 	_render() {
@@ -192,13 +195,13 @@ export default class FormulaWindow {
 
 		field.addEventListener( 'input', () => {
 			this._session.editedInLatexView = false;
-			this._latexInput.value = field.getValue( 'latex' );
+			this._latexInput.value = this._fieldLatex();
 			this._clearError();
 		} );
 
 		this._latexInput.addEventListener( 'input', () => {
 			this._session.editedInLatexView = true;
-			field.setValue( this._latexInput.value, LOAD_OPTIONS );
+			field.setValue( toFieldLatex( this._latexInput.value ), LOAD_OPTIONS );
 			this._clearError();
 		} );
 
@@ -247,6 +250,11 @@ export default class FormulaWindow {
 			this._submit();
 		} else if ( event.key === 'Tab' ) {
 			this._keepFocusInside( event );
+		} else if ( event.key === 'ArrowRight' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey &&
+			event.target === this._field && endsConditionOverBareArrow( this._field ) ) {
+			event.preventDefault();
+			event.stopPropagation();
+			this._field.executeCommand( 'moveAfterParent' );
 		}
 	}
 
@@ -272,12 +280,22 @@ export default class FormulaWindow {
 		if ( paletteItem.command === 'text' ) {
 			field.executeCommand( [ 'switchMode', field.mode === 'text' ? 'math' : 'text' ] );
 		} else if ( paletteItem.command ) {
+			if ( paletteItem.command === 'addColumnAfter' || paletteItem.command === 'addColumnBefore' ) {
+				makeRoomForColumn( field );
+			}
+
 			field.executeCommand( paletteItem.command );
 		} else {
-			field.insert( paletteItem.insert, INSERT_OPTIONS );
+			field.insert( toFieldLatex( this._attached( paletteItem.insert ) ), INSERT_OPTIONS );
 		}
 
 		field.focus();
+	}
+
+	// An item placed after what is before the cursor, such as a state, goes after a charge as WIRIS put it,
+	// {Cu^{2+}}_{(aq)}, instead of under it.
+	_attached( latex ) {
+		return latex.startsWith( '#@_' ) && followsSuperscript( this._field ) ? `{#@}${ latex.slice( 2 ) }` : latex;
 	}
 
 	_renderTabs() {

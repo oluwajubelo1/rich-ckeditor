@@ -80,6 +80,28 @@ async function typeLatex( latex ) {
 	}, latex );
 }
 
+async function usePalette( tab, title ) {
+	await page.evaluate( ( selector, label ) => {
+		[ ...document.querySelectorAll( `${ selector } [role="tab"]` ) ].find( button => button.textContent === label ).click();
+	}, WINDOW, tab );
+	await page.click( `${ WINDOW }__item[aria-label="${ title }"]` );
+}
+
+const NAMED_KEYS = new Set( [ 'Tab', 'ArrowRight', 'ArrowDown' ] );
+
+// Text is typed a key at a time, as a person types, so MathLive's typing shortcuts see each key.
+async function typeKeys( ...keys ) {
+	for ( const key of keys ) {
+		if ( NAMED_KEYS.has( key ) ) {
+			await page.keyboard.press( key );
+		} else {
+			await page.keyboard.type( key, { delay: 20 } );
+		}
+	}
+}
+
+const LINED_TABLE_ITEM = 'Table with a line under the first row (shown after saving)';
+
 async function doubleClick( selector ) {
 	await page.click( `.ck-content ${ selector }`, { count: 2 } );
 	await page.waitForSelector( `${ WINDOW } math-field` );
@@ -293,6 +315,133 @@ test( 'nothing behind the window can change while it is open', async () => {
 
 	assert.equal( await page.evaluate( () => window.editor.isReadOnly ), false );
 	assert.equal( await data(), html );
+} );
+
+test( 'a power keeps every digit typed into it', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await typeKeys( 'x^12' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), `<p>A<math ${ NS }><msup><mi>x</mi><mn>12</mn></msup></math></p>` );
+} );
+
+test( 'words typed in a math formula stay as letters, and function names turn upright only at the start of a word', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await typeKeys( 'Score and or' );
+
+	assert.equal( await windowLatex(), 'Score\\ and\\ or' );
+
+	await typeLatex( '' );
+	await page.focus( `${ WINDOW } math-field` );
+	await typeKeys( 'sin x using 2sin a>=b' );
+
+	assert.equal( await windowLatex(), '\\sin\\ x\\ using\\ 2\\sin\\ a\\ge b' );
+} );
+
+test( 'the strike-through saves as a plain strike', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Accents', 'Strike through' );
+	await typeKeys( 'II' );
+
+	assert.equal( await windowLatex(), '\\enclose{horizontalstrike}{II}' );
+
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), `<p>A<math ${ NS }><menclose notation="horizontalstrike"><mi>I</mi><mi>I</mi></menclose></math></p>` );
+} );
+
+test( 'a table with a line under the first row keeps every entry and the line, and grows by rows and columns', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', LINED_TABLE_ITEM );
+
+	assert.deepEqual( await page.$eval( `${ WINDOW }__item[aria-label="${ LINED_TABLE_ITEM }"]`,
+		button => [ button.querySelectorAll( '.ML__error' ).length, button.textContent.includes( 'hline' ) ] ), [ 0, false ] );
+
+	await typeKeys( 'a', 'Tab', 'b', 'Tab', '3', 'Tab', '4' );
+
+	assert.equal( await windowLatex(), '\\begin{array}{c|c}a & b\\\\\\hline 3 & 4\\end{array}' );
+
+	await usePalette( 'Matrices', 'Add a column to the right' );
+	await typeKeys( '5' );
+	await usePalette( 'Matrices', 'Add a row below' );
+	await typeKeys( '6' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), `<p>A<math ${ NS }><mtable columnlines="solid solid" rowlines="solid none">` +
+		'<mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd><mtd></mtd></mtr>' +
+		'<mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd><mtd><mn>5</mn></mtd></mtr>' +
+		'<mtr><mtd><mn>6</mn></mtd><mtd></mtd><mtd></mtd></mtr></mtable></math></p>' );
+} );
+
+test( 'a saved table with a line under a row opens, and Update with no change keeps it exactly as saved', async () => {
+	const html = `<p>A<math ${ NS }><mtable columnlines="solid" rowlines="solid"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr>` +
+		'<mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable></math></p>';
+
+	await load( html );
+	await doubleClick( '.c54-math' );
+
+	assert.equal( await windowLatex(), '\\begin{array}{c|c}a&b\\\\\\hline 3&4\\end{array}' );
+
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), html );
+} );
+
+test( 'the right arrow key leaves a condition over an arrow instead of going under it', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Chemistry formula' );
+	await usePalette( 'Chemistry', 'Condition above the arrow' );
+	await typeKeys( 'MnO_2', 'ArrowRight', 'ArrowRight', '2KCl' );
+
+	assert.equal( await windowLatex(), '\\xrightarrow{MnO_2}2KCl' );
+
+	await typeLatex( '' );
+	await page.focus( `${ WINDOW } math-field` );
+	await usePalette( 'Chemistry', 'Conditions above and below the arrow' );
+	await typeKeys( 'a', 'ArrowDown', 'b' );
+
+	assert.equal( await windowLatex(), '\\xrightarrow[b]{a}' );
+} );
+
+test( 'a state goes after a charge, and inside a subscript, as ChemType put it', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Chemistry formula' );
+	await typeKeys( 'Cu' );
+	await usePalette( 'Chemistry', 'Charge 2+' );
+	await usePalette( 'Chemistry', 'Aqueous (aq)' );
+
+	assert.equal( await windowLatex(), '{Cu^{2+}}_{(aq)}' );
+
+	await typeLatex( '' );
+	await page.focus( `${ WINDOW } math-field` );
+	await typeKeys( 'NH_3', 'ArrowRight' );
+	await usePalette( 'Chemistry', 'Gas (g)' );
+
+	assert.equal( await windowLatex(), 'NH_{3(g)}' );
+} );
+
+test( 'the letter typed after a differential d stays italic', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Calculus', 'Differential d' );
+	await typeKeys( 'x' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), `<p>A<math ${ NS }><mi mathvariant="normal">d</mi><mi>x</mi></math></p>` );
+} );
+
+test( 'two primes typed after a letter save as a double prime', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await typeKeys( 'f\'\'' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await windowOpen(), false );
+	assert.equal( await data(), `<p>A<math ${ NS }><msup><mi>f</mi><mo>″</mo></msup></math></p>` );
 } );
 
 test( 'the window raised no page errors', () => {
