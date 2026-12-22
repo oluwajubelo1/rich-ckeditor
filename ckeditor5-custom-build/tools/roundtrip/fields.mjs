@@ -95,7 +95,11 @@ const PAGE = `<!DOCTYPE html>
 		for ( const input of inputs ) {
 			try {
 				window.editor.setData( input );
-				results.push( { output: window.editor.getData() } );
+
+				// The guard keeps a field exactly as loaded when it has a formula the editor can't place.
+				const guard = window.editor.plugins.has( 'Class54FormulaGuard' ) && window.editor.plugins.get( 'Class54FormulaGuard' );
+
+				results.push( { output: window.editor.getData(), kept: guard ? guard.keptFormulas : 0 } );
 			} catch ( error ) {
 				results.push( { error: String( error && error.message || error ) } );
 
@@ -351,7 +355,8 @@ const [ ourOutputs, liveOutputs ] = await Promise.all( [
 	live ? runAll( live, fields, 'live editor' ) : null
 ] );
 
-const totals = { fields: fields.length, unchanged: 0, errors: 0, liveUnchanged: 0, liveErrors: 0, sameAsLive: 0 };
+const totals = { fields: fields.length, unchanged: 0, errors: 0, keptByGuard: 0, liveUnchanged: 0, liveErrors: 0, sameAsLive: 0 };
+const keptByGuard = [];
 const changes = new Map();
 const againstLive = new Map();
 const errors = new Map();
@@ -360,6 +365,11 @@ const liveErrors = new Map();
 fields.forEach( ( field, index ) => {
 	const mine = ourOutputs[ index ];
 	const theirs = liveOutputs && liveOutputs[ index ];
+
+	if ( mine.kept ) {
+		totals.keptByGuard++;
+		keptByGuard.push( { where: field.where, formulas: mine.kept } );
+	}
 
 	if ( mine.error ) {
 		totals.errors++;
@@ -397,6 +407,7 @@ const report = {
 	warnings: { ours: await ours.warnings(), live: live && await live.warnings() },
 	pageErrors: { ours: ours.errors.slice( 0, 20 ), live: live && live.errors.slice( 0, 20 ) },
 	requestsAnsweredLocally: { ours: Object.fromEntries( ours.refused ), live: live && Object.fromEntries( live.refused ) },
+	keptByGuard: keptByGuard.slice( 0, 100 ),
 	againstLive: ranked( againstLive ),
 	changes: ranked( changes ),
 	errors: ranked( errors ),
@@ -416,6 +427,7 @@ fs.writeFileSync( reportFile, JSON.stringify( report, null, '\t' ) );
 
 console.log( `${ totals.fields } fields in ${ report.seconds }s` );
 console.log( `this editor saves them unchanged: ${ totals.unchanged } (${ percent( totals.unchanged, totals.fields ) }); errors: ${ totals.errors }` );
+console.log( `kept as loaded by the formula guard (opened read-only): ${ totals.keptByGuard }` );
 
 if ( live ) {
 	console.log( `live editor saves them unchanged: ${ totals.liveUnchanged } (${ percent( totals.liveUnchanged, totals.fields ) }); errors: ${ totals.liveErrors }` );

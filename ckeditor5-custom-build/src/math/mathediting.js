@@ -39,8 +39,9 @@ export default class MathEditing extends Plugin {
 			converterPriority: 'high'
 		} );
 
+		// Listing the attribute redraws a formula when the formula window changes it.
 		editor.conversion.for( 'dataDowncast' ).elementToElement( {
-			model: MATH_MODEL_ELEMENT,
+			model: { name: MATH_MODEL_ELEMENT, attributes: [ 'mathml' ] },
 			view: ( modelElement, { writer } ) => {
 				const { attributes, inner } = splitMathml( modelElement.getAttribute( 'mathml' ) );
 
@@ -51,7 +52,7 @@ export default class MathEditing extends Plugin {
 		} );
 
 		editor.conversion.for( 'editingDowncast' ).elementToElement( {
-			model: MATH_MODEL_ELEMENT,
+			model: { name: MATH_MODEL_ELEMENT, attributes: [ 'mathml' ] },
 			view: ( modelElement, { writer } ) => {
 				const mathml = modelElement.getAttribute( 'mathml' );
 				const chemistry = isChemistry( mathml );

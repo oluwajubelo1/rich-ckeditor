@@ -8,3 +8,21 @@
 .ck-content .c54-math__rendering math {
 	font-size: 1.05em;
 }
+
+.ck-content .c54-math.ck-widget {
+	cursor: default;
+}
+
+.c54-formula-guard {
+	padding: 8px 12px;
+	border: 1px solid hsl(0, 70%, 80%);
+	border-bottom: 0;
+	background: hsl(0, 100%, 96%);
+	color: hsl(0, 70%, 32%);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.c54-formula-guard[hidden] {
+	display: none;
+}

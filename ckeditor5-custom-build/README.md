@@ -6,6 +6,10 @@ admin installs today, but formulas are handled by our own plugin.
 Formulas are saved as MathML, the way WIRIS saves them, so the phone app, the desktop app and the website keep
 drawing them the way they do now. A formula you open and save without editing keeps its MathML exactly as it was.
 
+The toolbar's Math and Chemistry buttons (also under the names `mathType` and `chemType`, so the admin's toolbar
+config works unchanged) open the formula window: a MathLive field with palettes and a LaTeX view. Double-click a
+formula to change it. Formulas pasted as WIRIS pictures open there too, and stay pictures until they are changed.
+
 ## Build and test
 
 ```bash
@@ -15,6 +19,8 @@ npm test           # unit tests, plus editor tests that open build/ckeditor.js i
 ```
 
 The editor tests need Chrome. If it is not in the usual place, set `CHROME_PATH`.
+
+MathLive's fonts are inside `build/ckeditor.js`, so the editor loads no fonts from other servers.
 
 ## Formula code
 
@@ -26,15 +32,31 @@ The editor tests need Chrome. If it is not in the usual place, set `CHROME_PATH`
   it also gives two formulas that draw the same the same text, which is how the checks below compare them.
 - `symbols.js` holds the character tables.
 
+`src/math/ui/`:
+
+- `formulawindow.js` is the formula window and `palettes.js` its palettes (math, and chemistry first in
+  chemistry mode).
+- `mathui.js` adds the toolbar buttons, double-click to edit, and the save of the window's LaTeX as MathML.
+- `formulacommand.js` inserts, changes or removes the selected formula. `wirispicture.js` reads the MathML a WIRIS
+  picture carries.
+
+`src/math/formulaguard.js` protects formulas the editor can't place, such as a formula inside an image caption. A
+field holding one opens read-only with a message, and saving gives back exactly what was loaded. A paste that would
+lose a formula is refused.
+
 ## Checks against real content
 
-Both checks read `tools/roundtrip/data/formula-fields.jsonl`: one saved field per line, as
+The checks read `tools/roundtrip/data/formula-fields.jsonl`: one saved field per line, as
 `{ "source": "questions.question", "id": 123, "html": "<p>…</p>" }`. Git ignores that folder and `tools/roundtrip/reports/`,
 because both hold question content. Never commit them.
 
 ```bash
 # Opens every formula in the formula window and saves it again, then compares what it draws.
 node tools/roundtrip/formulas.mjs [--limit 2000]
+
+# Passes every formula through a real formula window field in Chrome (MathLive), saves it, and compares the result
+# with saving the formula directly. Also counts formulas the field marks as unknown.
+node tools/roundtrip/mathlive.mjs [--limit 2000]
 
 # Opens every field in this editor and saves it, as an admin pressing save would. With --live, does the same in the
 # editor the admin uses today (build/ckeditor.js from github.com/Richy8/mathtype_editor) and compares the two.

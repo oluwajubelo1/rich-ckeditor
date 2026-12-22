@@ -22,7 +22,13 @@ export async function openEditorPage() {
 		throw new Error( 'Chrome not found. Set CHROME_PATH to a Chrome or Chromium binary.' );
 	}
 
-	const browser = await puppeteer.launch( { executablePath, headless: true, args: [ '--allow-file-access-from-files' ] } );
+	// Desktop size, like the admin: narrower, the toolbar tucks its last buttons into a "more" menu.
+	const browser = await puppeteer.launch( {
+		executablePath,
+		headless: true,
+		defaultViewport: { width: 1280, height: 900 },
+		args: [ '--allow-file-access-from-files' ]
+	} );
 	const page = await browser.newPage();
 	const errors = [];
 
