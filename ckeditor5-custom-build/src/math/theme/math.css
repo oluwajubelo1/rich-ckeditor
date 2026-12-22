@@ -8,3 +8,115 @@
 .ck-content .c54-math__rendering math {
 	font-size: 1.05em;
 }
+
+.ck-content .c54-math.ck-widget {
+	cursor: default;
+}
+
+/* Parts of WIRIS formulas that Chrome's MathML doesn't draw by itself (see mathml/display.js).
+   Chrome lines up a table cell's formula with the -webkit- text-align values only. */
+.ck-content .c54-math__rendering .c54-math__lines {
+	math-style: inherit;
+}
+
+.ck-content .c54-math__rendering .c54-math__lines > mtr > mtd {
+	padding: 0.1em 0;
+	text-align: -webkit-left;
+}
+
+.ck-content .c54-math__rendering .c54-math__stack > mtr > mtd {
+	padding: 0.15em 0;
+	text-align: -webkit-right;
+}
+
+.ck-content .c54-math__rendering [mathvariant="bold"] {
+	font-weight: bold;
+	font-style: normal;
+	text-transform: none;
+}
+
+.ck-content .c54-math__rendering [mathvariant="italic"] {
+	font-style: italic;
+	text-transform: none;
+}
+
+.ck-content .c54-math__rendering [mathvariant="bold-italic"] {
+	font-weight: bold;
+	font-style: italic;
+	text-transform: none;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="box"],
+.ck-content .c54-math__rendering menclose[notation~="roundedbox"],
+.ck-content .c54-math__rendering menclose[notation~="circle"] {
+	border: 1px solid;
+	padding: 0.1em 0.2em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="roundedbox"] {
+	border-radius: 0.3em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="circle"] {
+	border-radius: 50%;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="top"],
+.ck-content .c54-math__rendering menclose[notation~="actuarial"],
+.ck-content .c54-math__rendering menclose[notation~="longdiv"] {
+	border-top: 1px solid;
+	padding-top: 0.1em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="bottom"] {
+	border-bottom: 1px solid;
+	padding-bottom: 0.1em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="left"],
+.ck-content .c54-math__rendering menclose[notation~="longdiv"] {
+	border-left: 1px solid;
+	padding-left: 0.15em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="right"],
+.ck-content .c54-math__rendering menclose[notation~="actuarial"] {
+	border-right: 1px solid;
+	padding-right: 0.15em;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="horizontalstrike"] {
+	background: linear-gradient( currentColor, currentColor ) center / 100% 1px no-repeat;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="verticalstrike"] {
+	background: linear-gradient( currentColor, currentColor ) center / 1px 100% no-repeat;
+}
+
+.ck-content .c54-math__rendering menclose[notation~="updiagonalstrike"] {
+	background: linear-gradient( to top right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+.ck-content .c54-math__rendering menclose[notation~="downdiagonalstrike"] {
+	background: linear-gradient( to bottom right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+.ck-content .c54-math__rendering menclose[notation~="updiagonalstrike"][notation~="downdiagonalstrike"] {
+	background:
+		linear-gradient( to top right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) ),
+		linear-gradient( to bottom right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+.c54-formula-guard {
+	padding: 8px 12px;
+	border: 1px solid hsl(0, 70%, 80%);
+	border-bottom: 0;
+	background: hsl(0, 100%, 96%);
+	color: hsl(0, 70%, 32%);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.c54-formula-guard[hidden] {
+	display: none;
+}

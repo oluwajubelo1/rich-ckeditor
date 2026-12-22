@@ -93,6 +93,13 @@ test( 'importer: chemistry equation with equilibrium arrow', () => {
 	assert.deepEqual( result.lossy, [] );
 } );
 
+test( 'importer: italic letters in a chemistry formula are marked, because bare letters save upright there', () => {
+	assert.equal(
+		latexOf( '<mfrac><mi>PV</mi><mi mathvariant="normal">T</mi></mfrac><mo>=</mo><mi>K</mi><mo>+</mo><mi mathvariant="italic">sin</mi><mi>x</mi>', ' class="wrs_chemistry"' ),
+		'\\frac{\\mathrm{PV}}{\\mathrm{T}}=\\mathit{K}+\\mathit{sin}\\mathit{x}'
+	);
+} );
+
 test( 'importer: isotope with prescripts (WIRIS leaves &nbsp; inside mprescripts)', () => {
 	assert.equal(
 		latexOf( '<mmultiscripts><mi mathvariant="normal">P</mi><mprescripts>&nbsp;</mprescripts><mn>15</mn><mn>31</mn></mmultiscripts>' ),

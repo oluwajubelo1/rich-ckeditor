@@ -3,6 +3,7 @@ import Widget from '@ckeditor/ckeditor5-widget/src/widget';
 import { toWidget } from '@ckeditor/ckeditor5-widget/src/utils';
 
 import { buildMathml, splitMathml, isChemistry } from './mathml/markup.js';
+import { displayMathml } from './mathml/display.js';
 
 import './theme/math.css';
 
@@ -39,8 +40,9 @@ export default class MathEditing extends Plugin {
 			converterPriority: 'high'
 		} );
 
+		// Listing the attribute redraws a formula when the formula window changes it.
 		editor.conversion.for( 'dataDowncast' ).elementToElement( {
-			model: MATH_MODEL_ELEMENT,
+			model: { name: MATH_MODEL_ELEMENT, attributes: [ 'mathml' ] },
 			view: ( modelElement, { writer } ) => {
 				const { attributes, inner } = splitMathml( modelElement.getAttribute( 'mathml' ) );
 
@@ -51,15 +53,16 @@ export default class MathEditing extends Plugin {
 		} );
 
 		editor.conversion.for( 'editingDowncast' ).elementToElement( {
-			model: MATH_MODEL_ELEMENT,
+			model: { name: MATH_MODEL_ELEMENT, attributes: [ 'mathml' ] },
 			view: ( modelElement, { writer } ) => {
 				const mathml = modelElement.getAttribute( 'mathml' );
 				const chemistry = isChemistry( mathml );
 				const wrapper = writer.createContainerElement( 'span', {
 					class: chemistry ? 'c54-math c54-math_chemistry' : 'c54-math'
 				} );
+				// Rebuilt from MathML only, in parts Chrome draws; the saved formula stays as it is.
 				const rendering = writer.createRawElement( 'span', { class: 'c54-math__rendering' }, domElement => {
-					domElement.innerHTML = mathml;
+					domElement.replaceChildren( displayMathml( mathml, { document: domElement.ownerDocument } ) );
 				} );
 
 				writer.insert( writer.createPositionAt( wrapper, 0 ), rendering );

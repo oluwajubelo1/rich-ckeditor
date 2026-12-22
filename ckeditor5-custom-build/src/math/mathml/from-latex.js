@@ -19,6 +19,15 @@ const MACROS = {
 	'\\imaginaryJ': '\\mathrm{j}'
 };
 
+// A chemistry formula draws bare letters upright, so \mathit has to survive into the MathML as a mark.
+const CHEMISTRY_MACROS = {
+	'\\mathit': '\\class{c54-italic}{{\\it #1}}'
+};
+
+const TRUSTED_CLASS = /^c54-(bevelled|italic|enclose-[a-z]+)$/;
+
+const TEXT_COMMAND = /^\\(?:text[a-z]*|mbox|operatorname\*?)\s*\{/;
+
 const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{([^{}]*)\}/g;
 
 /**
@@ -30,11 +39,11 @@ const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{([^{}]*)\}/g;
  * @throws {Error} When the LaTeX can't be drawn.
  */
 export function latexToMathml( latex, { chemistry = false, display = false, parseHtml = parseWithDomParser } = {} ) {
-	const markup = temml.renderToString( latex.replace( PLACEHOLDER, '{$1}' ), {
+	const markup = temml.renderToString( spaceCommasBetweenNumbers( latex.replace( PLACEHOLDER, '{$1}' ) ), {
 		annotate: false,
 		throwOnError: true,
-		macros: { ...MACROS },
-		trust: context => context.command === '\\class' && /^c54-(bevelled|enclose-[a-z]+)$/.test( context.class )
+		macros: chemistry ? { ...MACROS, ...CHEMISTRY_MACROS } : { ...MACROS },
+		trust: context => context.command === '\\class' && TRUSTED_CLASS.test( context.class )
 	} );
 	const math = parseHtml( markup ).querySelector( 'math' );
 
@@ -42,7 +51,52 @@ export function latexToMathml( latex, { chemistry = false, display = false, pars
 		throw new Error( 'The formula could not be drawn.' );
 	}
 
-	return normaliseMathml( math, { chemistry, display } );
+	return normaliseMathml( math, { chemistry, display, uprightLetters: chemistry } );
+}
+
+// Temml reads 1,2 as one number. WIRIS saved a comma typed between numbers as a comma between two numbers, and the
+// importer writes it with a space after the comma, but MathLive drops that space. A comma inside a number, as in
+// 1,000, comes from the importer as 1{,}000 and is left alone, as is anything inside \text.
+function spaceCommasBetweenNumbers( latex ) {
+	const textGroups = [];
+	let depth = 0;
+	let out = '';
+
+	for ( let index = 0; index < latex.length; index++ ) {
+		const textCommand = TEXT_COMMAND.exec( latex.slice( index ) );
+
+		if ( textCommand ) {
+			depth++;
+			textGroups.push( depth );
+			out += textCommand[ 0 ];
+			index += textCommand[ 0 ].length - 1;
+
+			continue;
+		}
+
+		const char = latex[ index ];
+
+		if ( char === '\\' ) {
+			out += latex.slice( index, index + 2 );
+			index++;
+
+			continue;
+		}
+
+		if ( char === '{' ) {
+			depth++;
+		} else if ( char === '}' ) {
+			if ( textGroups[ textGroups.length - 1 ] === depth ) {
+				textGroups.pop();
+			}
+
+			depth--;
+		}
+
+		out += char === ',' && !textGroups.length && latex[ index - 1 ] !== '{' && /[0-9]/.test( latex[ index + 1 ] || '' ) ? ', ' : char;
+	}
+
+	return out;
 }
 
 function parseWithDomParser( html ) {

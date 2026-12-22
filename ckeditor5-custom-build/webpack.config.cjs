@@ -72,6 +72,11 @@ module.exports = {
                 use: ['raw-loader']
             },
             {
+                // MathLive's maths fonts go inside the build, so the admin needs no extra files or font server.
+                test: /\.woff2$/,
+                type: 'asset/inline'
+            },
+            {
                 test: /\.css$/,
                 use: [
                     {

@@ -5,6 +5,7 @@ import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { mathmlToLatex } from '../src/math/mathml/to-latex.js';
 import { normaliseMathml } from '../src/math/mathml/normalise.js';
 import { document, parseMath } from './support/dom.mjs';
+import { tagsThePhoneSkips } from './support/phone.mjs';
 
 const NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 const parseHtml = html => {
@@ -70,30 +71,31 @@ for ( const [ name, latex, inner ] of cases ) {
 	} );
 }
 
-// The tags the phone app's formula renderer draws. It skips any other tag together with everything inside it.
-const PHONE_TAGS = [
-	'math', 'mrow', 'mtr', 'msup', 'msub', 'munder', 'mover', 'msubsup', 'munderover', 'mfrac', 'mlongdiv', 'msqrt',
-	'mroot', 'mfenced', 'mi', 'mn', 'mo', 'mtable', 'mtd', 'mmultiscripts', 'mprescripts'
-];
-
-// WIRIS saves these three as well, so the phone shows them exactly as it shows WIRIS formulas today: mspace and none
-// hold nothing, and the phone has no tag that draws a box or a strike.
-const SAME_AS_WIRIS = [ 'mspace', 'none', 'menclose' ];
-
 test( 'saving: only tags the phone app draws, plus the empty ones WIRIS writes too', () => {
 	const extra = [ '\\text{mass (g)}', '\\displaystyle\\frac{1}{2}', '\\mathrm{SO}_{4}^{2-}', '\\sin x\\,\\cos y',
 		'\\xrightarrow[\\Delta]{\\mathrm{Pt}}', 'a\\ b\\quad c', '\\sqrt[3]{x}', '\\color{blue}{y}', '\\mathbb{R}' ];
 
 	for ( const latex of [ ...cases.map( ( [ , source ] ) => source ), ...extra ] ) {
-		const tags = save( latex ).match( /(?<=<)[a-z]+/g );
-
-		assert.deepEqual( tags.filter( tag => !PHONE_TAGS.includes( tag ) && !SAME_AS_WIRIS.includes( tag ) ), [], latex );
+		assert.deepEqual( tagsThePhoneSkips( save( latex ) ), [], latex );
 	}
 } );
 
 test( 'saving: chemistry formulas keep the ChemType class', () => {
 	assert.equal( save( '\\mathrm{H}_{2}\\mathrm{O}', { chemistry: true } ),
 		wiris( '<msub><mi mathvariant="normal">H</mi><mn>2</mn></msub><mi mathvariant="normal">O</mi>', ' class="wrs_chemistry"' ) );
+} );
+
+test( 'saving: letters typed in a chemistry formula stay upright and join up, as ChemType saved them', () => {
+	assert.equal( save( '2H_2SO_4+NaCl_{(aq)}\\rightarrow Na_2SO_4', { chemistry: true } ), wiris(
+		'<mn>2</mn><msub><mi mathvariant="normal">H</mi><mn>2</mn></msub><msub><mi>SO</mi><mn>4</mn></msub><mo>+</mo>' +
+		'<msub><mi>NaCl</mi><mrow><mo stretchy="false">(</mo><mi>aq</mi><mo stretchy="false">)</mo></mrow></msub><mo>→</mo>' +
+		'<msub><mi>Na</mi><mn>2</mn></msub><msub><mi>SO</mi><mn>4</mn></msub>', ' class="wrs_chemistry"' ) );
+} );
+
+test( 'saving: a marked italic letter stays italic in a chemistry formula, and maths letters stay italic', () => {
+	assert.equal( save( '\\mathit{x}+\\mathit{sin}y', { chemistry: true } ),
+		wiris( '<mi>x</mi><mo>+</mo><mi mathvariant="italic">sin</mi><mi mathvariant="normal">y</mi>', ' class="wrs_chemistry"' ) );
+	assert.equal( save( 'H_2O' ), wiris( '<msub><mi>H</mi><mn>2</mn></msub><mi>O</mi>' ) );
 } );
 
 test( 'saving: block formulas stay blocks', () => {
@@ -137,12 +139,15 @@ const roundTrips = [
 	[ 'accented letter', '<mi>Ö</mi>' ],
 	[ 'combining macron', '<mi>x̄</mi>' ],
 	[ 'ohm sign', '<mn>8</mn><mo mathvariant="italic">&#x2126;</mo><mo>+</mo><mn>3</mn><mo>&#x2126;</mo>' ],
-	[ 'bold d of dy', '<mfrac><mstyle mathvariant="bold"><mo>d</mo><mi>y</mi></mstyle><mrow><mo>d</mo><mi>x</mi></mrow></mfrac>' ]
+	[ 'bold d of dy', '<mfrac><mstyle mathvariant="bold"><mo>d</mo><mi>y</mi></mstyle><mrow><mo>d</mo><mi>x</mi></mrow></mfrac>' ],
+	[ 'ChemType equation', '<mn>2</mn><msub><mi>SO</mi><mn>2</mn></msub><mo>+</mo><msub><mi mathvariant="normal">O</mi><mn>2</mn></msub><mo>⇌</mo><mn>2</mn><msub><mi>SO</mi><mn>3</mn></msub>', ' class="wrs_chemistry"' ],
+	[ 'italic letters in a chemistry formula', '<mfrac><mi>PV</mi><mi mathvariant="normal">T</mi></mfrac><mo>=</mo><mi>K</mi>', ' class="wrs_chemistry"' ],
+	[ 'italic word in a chemistry formula', '<msub><mi>I</mi><mi mathvariant="italic">TOTAL</mi></msub><mo>+</mo><mi mathvariant="italic">sin</mi><mi>θ</mi>', ' class="wrs_chemistry"' ]
 ];
 
-for ( const [ name, inner ] of roundTrips ) {
+for ( const [ name, inner, attributes ] of roundTrips ) {
 	test( `open and save draws the same: ${ name }`, () => {
-		const original = parseMath( wiris( inner ) );
+		const original = parseMath( wiris( inner, attributes ) );
 		const { latex, chemistry } = mathmlToLatex( original );
 		const saved = save( latex, { chemistry } );
 

@@ -1,0 +1,245 @@
+/* The admin's own styles reach this window, so every part sets what it relies on. */
+.c54-formula-window {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: hsla(0, 0%, 0%, 0.35);
+	box-sizing: border-box;
+}
+
+.c54-formula-window *,
+.c54-formula-window *::before,
+.c54-formula-window *::after {
+	box-sizing: border-box;
+}
+
+.c54-formula-window__dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: 820px;
+	max-width: 100%;
+	max-height: 100%;
+	overflow: auto;
+	padding: 14px 16px 16px;
+	border-radius: 6px;
+	background: var(--ck-color-base-background, #fff);
+	box-shadow: 0 10px 40px hsla(0, 0%, 0%, 0.25);
+	color: var(--ck-color-text, #333);
+	font-family: var(--ck-font-face, Helvetica, Arial, sans-serif);
+	font-size: 13px;
+	line-height: 1.4;
+	text-align: left;
+}
+
+.c54-formula-window__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.c54-formula-window__title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.3;
+	color: inherit;
+}
+
+.c54-formula-window button {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+.c54-formula-window__close {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	font-size: 22px !important;
+	line-height: 1;
+}
+
+.c54-formula-window__close:hover {
+	background: var(--ck-color-button-default-hover-background, #f0f0f0);
+}
+
+.c54-formula-window__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	border-bottom: 1px solid var(--ck-color-base-border, #ccced1);
+}
+
+.c54-formula-window__tabs [role="tab"] {
+	padding: 6px 8px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -1px;
+	background: transparent;
+	white-space: nowrap;
+}
+
+.c54-formula-window__tabs [role="tab"]:hover {
+	background: var(--ck-color-button-default-hover-background, #f0f0f0);
+}
+
+.c54-formula-window__tabs [role="tab"][aria-selected="true"] {
+	border-bottom-color: var(--ck-color-focus-border, #2977ff);
+	font-weight: 600;
+}
+
+.c54-formula-window__palette {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+	gap: 4px;
+	min-height: 92px;
+	align-content: start;
+}
+
+.c54-formula-window__item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 44px;
+	padding: 2px;
+	overflow: hidden;
+	border: 1px solid var(--ck-color-base-border, #ccced1);
+	border-radius: 4px;
+	background: var(--ck-color-base-background, #fff);
+	font-size: 15px;
+}
+
+.c54-formula-window__item:hover {
+	border-color: var(--ck-color-focus-border, #2977ff);
+	background: var(--ck-color-button-default-hover-background, #f0f0f0);
+}
+
+.c54-formula-window__item .ML__latex {
+	flex: none;
+	pointer-events: none;
+}
+
+.c54-formula-window__field {
+	display: block;
+	width: 100%;
+	min-height: 76px;
+	padding: 12px 14px;
+	border: 1px solid var(--ck-color-base-border, #ccced1);
+	border-radius: 4px;
+	background: var(--ck-color-base-background, #fff);
+	font-size: 26px;
+	--caret-color: var(--ck-color-focus-border, #2977ff);
+	--selection-background-color: hsl(218, 100%, 90%);
+	--placeholder-color: hsl(0, 0%, 55%);
+}
+
+.c54-formula-window__field:focus-within {
+	border-color: var(--ck-color-focus-border, #2977ff);
+	outline: none;
+	box-shadow: 0 0 0 3px hsla(218, 100%, 56%, 0.15);
+}
+
+.c54-formula-window__field::part(menu-toggle),
+.c54-formula-window__field::part(virtual-keyboard-toggle) {
+	display: none;
+}
+
+.c54-formula-window__latex {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.c54-formula-window__latex[hidden] {
+	display: none;
+}
+
+.c54-formula-window__latex label {
+	font-weight: 600;
+}
+
+.c54-formula-window__latex textarea {
+	width: 100%;
+	margin: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--ck-color-base-border, #ccced1);
+	border-radius: 4px;
+	font-family: Menlo, Consolas, monospace;
+	font-size: 13px;
+	resize: vertical;
+}
+
+.c54-formula-window__latex textarea:focus {
+	border-color: var(--ck-color-focus-border, #2977ff);
+	outline: none;
+}
+
+.c54-formula-window__message {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: 4px;
+	background: hsl(45, 100%, 93%);
+}
+
+.c54-formula-window__message[hidden] {
+	display: none;
+}
+
+.c54-formula-window__message[data-kind="error"] {
+	background: hsl(0, 100%, 96%);
+	color: hsl(0, 70%, 38%);
+}
+
+.c54-formula-window__footer {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.c54-formula-window__hint {
+	margin-right: auto;
+	color: var(--ck-color-text-disabled, #707070);
+	font-size: 12px;
+}
+
+.c54-formula-window__footer button {
+	min-width: 72px;
+	padding: 7px 14px;
+	border: 1px solid var(--ck-color-base-border, #ccced1);
+	border-radius: 4px;
+	background: var(--ck-color-base-background, #fff);
+}
+
+.c54-formula-window__footer button:hover {
+	background: var(--ck-color-button-default-hover-background, #f0f0f0);
+}
+
+.c54-formula-window__latex-toggle[aria-pressed="true"] {
+	background: var(--ck-color-button-on-background, #f0f7ff) !important;
+	border-color: var(--ck-color-focus-border, #2977ff) !important;
+}
+
+.c54-formula-window .c54-formula-window__submit {
+	border-color: transparent;
+	background: var(--ck-color-button-action-background, hsl(104, 50%, 41%));
+	color: var(--ck-color-button-action-text, #fff);
+	font-weight: 600;
+}
+
+.c54-formula-window .c54-formula-window__submit:hover {
+	background: var(--ck-color-button-action-hover-background, hsl(104, 53%, 36%));
+}
+
+.c54-formula-window button:focus-visible {
+	outline: 2px solid var(--ck-color-focus-border, #2977ff);
+	outline-offset: 1px;
+}
