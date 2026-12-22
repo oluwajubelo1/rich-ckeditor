@@ -1,0 +1,112 @@
+/* How saved formulas are drawn, in the editor and on pages that show them with formulas.js. */
+
+/* Parts of WIRIS formulas that Chrome's MathML doesn't draw by itself (see mathml/display.js).
+   Chrome lines up a table cell's formula with the -webkit- text-align values only. */
+.c54-math__rendering .c54-math__lines {
+	math-style: inherit;
+}
+
+.c54-math__rendering .c54-math__lines > mtr > mtd {
+	padding: 0.1em 0;
+	text-align: -webkit-left;
+}
+
+.c54-math__rendering .c54-math__stack > mtr > mtd {
+	padding: 0.15em 0;
+	text-align: -webkit-right;
+}
+
+.c54-math__rendering [mathvariant="bold"] {
+	font-weight: bold;
+	font-style: normal;
+	text-transform: none;
+}
+
+.c54-math__rendering [mathvariant="italic"] {
+	font-style: italic;
+	text-transform: none;
+}
+
+.c54-math__rendering [mathvariant="bold-italic"] {
+	font-weight: bold;
+	font-style: italic;
+	text-transform: none;
+}
+
+.c54-math__rendering menclose[notation~="box"],
+.c54-math__rendering menclose[notation~="roundedbox"],
+.c54-math__rendering menclose[notation~="circle"] {
+	border: 1px solid;
+	padding: 0.1em 0.2em;
+}
+
+.c54-math__rendering menclose[notation~="roundedbox"] {
+	border-radius: 0.3em;
+}
+
+.c54-math__rendering menclose[notation~="circle"] {
+	border-radius: 50%;
+}
+
+.c54-math__rendering menclose[notation~="top"],
+.c54-math__rendering menclose[notation~="actuarial"],
+.c54-math__rendering menclose[notation~="longdiv"] {
+	border-top: 1px solid;
+	padding-top: 0.1em;
+}
+
+.c54-math__rendering menclose[notation~="bottom"] {
+	border-bottom: 1px solid;
+	padding-bottom: 0.1em;
+}
+
+.c54-math__rendering menclose[notation~="left"],
+.c54-math__rendering menclose[notation~="longdiv"] {
+	border-left: 1px solid;
+	padding-left: 0.15em;
+}
+
+.c54-math__rendering menclose[notation~="right"],
+.c54-math__rendering menclose[notation~="actuarial"] {
+	border-right: 1px solid;
+	padding-right: 0.15em;
+}
+
+.c54-math__rendering menclose[notation~="horizontalstrike"] {
+	background: linear-gradient( currentColor, currentColor ) center / 100% 1px no-repeat;
+}
+
+.c54-math__rendering menclose[notation~="verticalstrike"] {
+	background: linear-gradient( currentColor, currentColor ) center / 1px 100% no-repeat;
+}
+
+.c54-math__rendering menclose[notation~="updiagonalstrike"] {
+	background: linear-gradient( to top right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+.c54-math__rendering menclose[notation~="downdiagonalstrike"] {
+	background: linear-gradient( to bottom right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+.c54-math__rendering menclose[notation~="updiagonalstrike"][notation~="downdiagonalstrike"] {
+	background:
+		linear-gradient( to top right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) ),
+		linear-gradient( to bottom right, transparent calc( 50% - 0.5px ), currentColor calc( 50% - 0.5px ), currentColor calc( 50% + 0.5px ), transparent calc( 50% + 0.5px ) );
+}
+
+/* An arrow with a condition above or below it (see mathml/display.js): the arrow's table cell is as wide as the
+   widest condition, and a picture set on the cell draws the arrow across it. */
+/* The space around it is the space Chrome leaves around an arrow operator. */
+.c54-math__rendering .c54-math__arrow-with-conditions {
+	margin: 0 0.1em;
+}
+
+.c54-math__rendering .c54-math__arrow-with-conditions > mtr > mtd {
+	padding: 0 0.25em;
+}
+
+.c54-math__rendering .c54-math__arrow {
+	background-position: center;
+	background-size: calc( 100% - 0.2em ) 0.7em;
+	background-repeat: no-repeat;
+}

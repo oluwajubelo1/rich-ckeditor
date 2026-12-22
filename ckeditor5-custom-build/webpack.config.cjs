@@ -13,14 +13,20 @@ const TerserPlugin = require('terser-webpack-plugin');
 module.exports = {
     performance: { hints: false },
 
-    entry: path.resolve(__dirname, 'src', 'ckeditor.js'),
+    entry: {
+        ckeditor: {
+            import: path.resolve(__dirname, 'src', 'ckeditor.js'),
+            library: { name: 'ClassicEditor', type: 'umd', export: 'default' }
+        },
+        formulas: {
+            import: path.resolve(__dirname, 'src', 'formulas.js'),
+            library: { name: 'C54Formulas', type: 'umd' }
+        }
+    },
 
     output: {
-        library: 'ClassicEditor',
         path: path.resolve(__dirname, 'build'),
-        filename: 'ckeditor.js',
-        libraryTarget: 'umd',
-        libraryExport: 'default'
+        filename: '[name].js'
     },
 
     // Force all CKEditor packages to resolve from the same location

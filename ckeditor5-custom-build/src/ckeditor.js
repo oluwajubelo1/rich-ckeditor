@@ -43,7 +43,23 @@ import ButtonView from '@ckeditor/ckeditor5-ui/src/button/buttonview';
 import KeepLeadingSpaces from './keepleadingspaces.js';
 import MathFormula from './math/math.js';
 
-export default class ClassicEditor extends ClassicEditorBase {}
+const VUE_COMPONENT_READ_ONLY_LOCK = 'vue-component';
+
+export default class ClassicEditor extends ClassicEditorBase {
+	get isReadOnly() {
+		return super.isReadOnly;
+	}
+
+	// The admin's Vue component (@ckeditor/ckeditor5-vue2 1.x) sets isReadOnly once the editor is ready. Since CKEditor
+	// 34 that throws, and the component then never passes the editor's changes on, so the admin would save old text.
+	set isReadOnly( value ) {
+		if ( value ) {
+			this.enableReadOnlyMode( VUE_COMPONENT_READ_ONLY_LOCK );
+		} else {
+			this.disableReadOnlyMode( VUE_COMPONENT_READ_ONLY_LOCK );
+		}
+	}
+}
 
 // The playground's custom image buttons build on this.
 ClassicEditor.ButtonView = ButtonView;
