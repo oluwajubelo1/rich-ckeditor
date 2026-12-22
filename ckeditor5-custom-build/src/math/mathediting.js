@@ -3,6 +3,7 @@ import Widget from '@ckeditor/ckeditor5-widget/src/widget';
 import { toWidget } from '@ckeditor/ckeditor5-widget/src/utils';
 
 import { buildMathml, splitMathml, isChemistry } from './mathml/markup.js';
+import { displayMathml } from './mathml/display.js';
 
 import './theme/math.css';
 
@@ -59,8 +60,9 @@ export default class MathEditing extends Plugin {
 				const wrapper = writer.createContainerElement( 'span', {
 					class: chemistry ? 'c54-math c54-math_chemistry' : 'c54-math'
 				} );
+				// Rebuilt from MathML only, in parts Chrome draws; the saved formula stays as it is.
 				const rendering = writer.createRawElement( 'span', { class: 'c54-math__rendering' }, domElement => {
-					domElement.innerHTML = mathml;
+					domElement.replaceChildren( displayMathml( mathml, { document: domElement.ownerDocument } ) );
 				} );
 
 				writer.insert( writer.createPositionAt( wrapper, 0 ), rendering );

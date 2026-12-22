@@ -31,6 +31,9 @@ MathLive's fonts are inside `build/ckeditor.js`, so the editor loads no fonts fr
 - `normalise.js` rewrites that MathML into the shapes WIRIS saves and the phone app can draw. With `canonical: true`
   it also gives two formulas that draw the same the same text, which is how the checks below compare them.
 - `symbols.js` holds the character tables.
+- `display.js` builds what the editor shows for a saved formula. Chrome draws only MathML Core, so brackets saved
+  as `<mfenced>`, line breaks, boxes, table lines and similar parts are rebuilt from parts it draws. Only MathML
+  elements and display attributes are copied into the page. The saved formula is never changed.
 
 `src/math/ui/`:
 

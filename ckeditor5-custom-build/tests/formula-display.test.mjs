@@ -1,0 +1,115 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { openEditorPage } from './support/browser.mjs';
+
+const BUILD = fileURLToPath( new URL( '../build/ckeditor.js', import.meta.url ) );
+const NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
+
+let editor;
+let page;
+
+before( async () => {
+	assert.ok( existsSync( BUILD ), 'Run `npm run build` before the tests.' );
+	editor = await openEditorPage();
+	page = editor.page;
+} );
+
+after( () => editor && editor.close() );
+
+// Opens the HTML in the editor and reads what the first formula shows, with a measure taken in the page.
+function show( html, measure ) {
+	return page.evaluate( ( data, measureSource ) => {
+		window.editor.setData( data );
+
+		const rendering = document.querySelector( '.ck-editor__editable .c54-math__rendering' );
+
+		return new Function( 'rendering', `return ( ${ measureSource } )( rendering );` )( rendering );
+	}, html, measure.toString() );
+}
+
+const operators = rendering => [ ...rendering.querySelectorAll( 'mo' ) ].map( mo => mo.textContent );
+
+test( 'brackets saved as <mfenced> show in the editor, and the saved formula is unchanged', async () => {
+	const html = `<p><math ${ NS }><mfenced><mn>1</mn><mn>2</mn></mfenced></math></p>`;
+
+	assert.deepEqual( await show( html, operators ), [ '(', ',', ')' ] );
+	assert.equal( await editor.roundTrip( html ), html );
+} );
+
+test( 'a WIRIS line break starts a new line in the editor', async () => {
+	// Written the way the live editor saves it.
+	const html = `<p><math ${ NS }><mi>a</mi><mo>=</mo><mn>12345</mn><mspace linebreak="newline">&nbsp;</mspace><mi>b</mi><mo>=</mo><mn>2</mn></math></p>`;
+	const lines = await show( html, rendering => {
+		const [ a, b ] = [ ...rendering.querySelectorAll( 'mi' ) ].map( mi => mi.getBoundingClientRect() );
+
+		return { secondLineBelow: b.top >= a.bottom - 1, sameLeftEdge: Math.abs( a.left - b.left ) < 1 };
+	} );
+
+	assert.deepEqual( lines, { secondLineBelow: true, sameLeftEdge: true } );
+	assert.equal( await editor.roundTrip( html ), html );
+} );
+
+test( 'the rows of a written sum line up on the right', async () => {
+	const rightEdges = await show(
+		`<p><math ${ NS }><mstack stackalign="right"><mn>11</mn><msrow><mo>+</mo><mn>1000</mn></msrow><msline>&nbsp;</msline><mn>1011</mn></mstack></math></p>`,
+		rendering => [ ...rendering.querySelectorAll( 'mn' ) ].map( mn => Math.round( mn.getBoundingClientRect().right ) )
+	);
+
+	assert.equal( new Set( rightEdges ).size, 1, `right edges: ${ rightEdges }` );
+} );
+
+test( 'boxes, struck-through text and table lines are drawn', async () => {
+	const box = await show( `<p><math ${ NS }><menclose notation="box"><mi>x</mi></menclose></math></p>`,
+		rendering => getComputedStyle( rendering.querySelector( 'menclose' ) ).borderTopStyle );
+	const strike = await show( `<p><math ${ NS }><menclose notation="updiagonalstrike"><mi>x</mi></menclose></math></p>`,
+		rendering => getComputedStyle( rendering.querySelector( 'menclose' ) ).backgroundImage );
+	const rowLine = await show(
+		`<p><math ${ NS }><mtable rowlines="solid none" columnlines="solid"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr>` +
+			`<mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr><mtr><mtd><mi>e</mi></mtd><mtd><mi>f</mi></mtd></mtr></mtable></math></p>`,
+		rendering => [ ...rendering.querySelectorAll( 'mtd' ) ].map( cell => {
+			const style = getComputedStyle( cell );
+
+			return `${ style.borderBottomStyle[ 0 ] }${ style.borderRightStyle[ 0 ] }`;
+		} ).join( ' ' )
+	);
+
+	assert.equal( box, 'solid' );
+	assert.match( strike, /linear-gradient/ );
+	// Under the first row only ("solid none"), and between the two columns.
+	assert.equal( rowLine, 'ss sn ns nn ns nn' );
+} );
+
+test( 'double-struck, script and bold letters show in their style', async () => {
+	const letters = await show(
+		`<p><math ${ NS }><mi mathvariant="double-struck">R</mi><mi mathvariant="script">B</mi><mi mathvariant="bold">x</mi></math></p>`,
+		rendering => [ ...rendering.querySelectorAll( 'mi' ) ].map( mi => mi.textContent ).join( ' ' )
+	);
+
+	assert.equal( letters, 'ℝ ℬ 𝐱' );
+} );
+
+test( 'a slanted fraction shows with a slash', async () => {
+	const shown = await show( `<p><math ${ NS }><mfrac bevelled="true"><mn>1</mn><mn>2</mn></mfrac></math></p>`,
+		rendering => ( { fraction: Boolean( rendering.querySelector( 'mfrac' ) ), operators: [ ...rendering.querySelectorAll( 'mo' ) ].map( mo => mo.textContent ) } ) );
+
+	assert.deepEqual( shown, { fraction: false, operators: [ '/' ] } );
+} );
+
+test( 'a saved formula cannot run script or load pictures in the editor', async () => {
+	const html = `<p><math ${ NS }><mtext><img src="x-missing.png" onerror="window.formulaRan = true"></mtext>` +
+		'<annotation-xml encoding="text/html"><img src="y-missing.png" onerror="window.formulaRan = true"></annotation-xml>' +
+		'<mi onclick="window.formulaRan = true" style="color:red" class="c54-formula-window">a</mi></math></p>';
+	const shown = await show( html, rendering => ( {
+		pictures: rendering.querySelectorAll( 'img' ).length,
+		attributes: rendering.querySelector( 'mi' ).getAttributeNames(),
+		text: rendering.textContent
+	} ) );
+
+	await new Promise( resolve => setTimeout( resolve, 300 ) );
+
+	assert.deepEqual( shown, { pictures: 0, attributes: [], text: 'a' } );
+	assert.equal( await page.evaluate( () => window.formulaRan ), undefined );
+} );
