@@ -70,6 +70,27 @@ for ( const [ name, latex, inner ] of cases ) {
 	} );
 }
 
+// The tags the phone app's formula renderer draws. It skips any other tag together with everything inside it.
+const PHONE_TAGS = [
+	'math', 'mrow', 'mtr', 'msup', 'msub', 'munder', 'mover', 'msubsup', 'munderover', 'mfrac', 'mlongdiv', 'msqrt',
+	'mroot', 'mfenced', 'mi', 'mn', 'mo', 'mtable', 'mtd', 'mmultiscripts', 'mprescripts'
+];
+
+// WIRIS saves these three as well, so the phone shows them exactly as it shows WIRIS formulas today: mspace and none
+// hold nothing, and the phone has no tag that draws a box or a strike.
+const SAME_AS_WIRIS = [ 'mspace', 'none', 'menclose' ];
+
+test( 'saving: only tags the phone app draws, plus the empty ones WIRIS writes too', () => {
+	const extra = [ '\\text{mass (g)}', '\\displaystyle\\frac{1}{2}', '\\mathrm{SO}_{4}^{2-}', '\\sin x\\,\\cos y',
+		'\\xrightarrow[\\Delta]{\\mathrm{Pt}}', 'a\\ b\\quad c', '\\sqrt[3]{x}', '\\color{blue}{y}', '\\mathbb{R}' ];
+
+	for ( const latex of [ ...cases.map( ( [ , source ] ) => source ), ...extra ] ) {
+		const tags = save( latex ).match( /(?<=<)[a-z]+/g );
+
+		assert.deepEqual( tags.filter( tag => !PHONE_TAGS.includes( tag ) && !SAME_AS_WIRIS.includes( tag ) ), [], latex );
+	}
+} );
+
 test( 'saving: chemistry formulas keep the ChemType class', () => {
 	assert.equal( save( '\\mathrm{H}_{2}\\mathrm{O}', { chemistry: true } ),
 		wiris( '<msub><mi mathvariant="normal">H</mi><mn>2</mn></msub><mi mathvariant="normal">O</mi>', ' class="wrs_chemistry"' ) );
