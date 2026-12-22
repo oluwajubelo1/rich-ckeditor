@@ -29,6 +29,8 @@ const { values: args } = parseArgs( {
 
 const ORIGIN = 'https://editor.test';
 const BATCH = 100;
+// A fresh page every few thousand fields keeps one long run from wearing a tab out.
+const RESTART_AFTER = 5000;
 
 // Same config the admin's text-entry.vue passes today.
 const ADMIN_CONFIG = {
@@ -132,16 +134,29 @@ async function readFields( file, limit ) {
 	return fields;
 }
 
+const browsers = new Set();
+let stopping = false;
+
+// Puppeteer's own signal handling only closes Chrome, which the crash recovery below would undo; stop for real.
+for ( const signal of [ 'SIGINT', 'SIGTERM', 'SIGHUP' ] ) {
+	process.on( signal, async () => {
+		stopping = true;
+		await Promise.all( [ ...browsers ].map( browser => browser.close().catch( () => {} ) ) );
+		process.exit( 130 );
+	} );
+}
+
 async function openEditor( buildFile ) {
 	const script = fs.readFileSync( buildFile );
-	const browser = await puppeteer.launch( { executablePath: findChrome(), headless: true } );
-	const page = await browser.newPage();
 	const refused = new Map();
 	const errors = [];
+	const warnings = {};
+	let browser;
+	let page;
+	let toolbar;
+	let sinceStart = 0;
 
-	page.on( 'pageerror', error => errors.push( error.message ) );
-	await page.setRequestInterception( true );
-	page.on( 'request', request => {
+	const answer = request => {
 		const url = request.url();
 		const headers = {
 			'Access-Control-Allow-Origin': '*',
@@ -170,23 +185,94 @@ async function openEditor( buildFile ) {
 			return respond( 'application/json', JSON.stringify( FORMULA_PICTURE ) );
 		}
 
-		const host = url.startsWith( 'data:' ) ? 'data:' : new URL( url ).host + new URL( url ).pathname.replace( /^(\/[^/]*).*/, '$1' );
+		const where = /^[a-z]+:\/\/[^/]+(\/[^/?#]*)?/i.exec( url );
+		const key = url.startsWith( 'data:' ) ? 'data:' : where ? where[ 0 ].replace( /^[a-z]+:\/\//i, '' ) : url.slice( 0, 40 );
 
-		refused.set( host, ( refused.get( host ) || 0 ) + 1 );
+		refused.set( key, ( refused.get( key ) || 0 ) + 1 );
 
 		return url.startsWith( 'data:' ) ? request.continue() : request.abort();
-	} );
-	await page.goto( `${ ORIGIN }/` );
+	};
 
-	const toolbar = await page.evaluate( () => window.editorReady );
+	const start = async () => {
+		browser = await puppeteer.launch( {
+			executablePath: findChrome(), headless: true, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false
+		} );
+		browsers.add( browser );
+		page = await browser.newPage();
+		page.on( 'pageerror', error => errors.push( error.message ) );
+		await page.setRequestInterception( true );
+		page.on( 'request', answer );
+		await page.goto( `${ ORIGIN }/` );
+		toolbar = await page.evaluate( () => window.editorReady );
+		sinceStart = 0;
+	};
+
+	const restart = async () => {
+		try {
+			for ( const [ key, count ] of Object.entries( await page.evaluate( () => window.warnings ) ) ) {
+				warnings[ key ] = ( warnings[ key ] || 0 ) + count;
+			}
+		} catch ( closed ) {}
+
+		browsers.delete( browser );
+		await browser.close().catch( () => {} );
+		await start();
+	};
+
+	const evaluate = inputs => page.evaluate( list => window.roundTripMany( list ), inputs );
+
+	await start();
 
 	return {
-		toolbar,
+		toolbar: () => toolbar,
 		refused,
 		errors,
-		roundTripMany: inputs => page.evaluate( list => window.roundTripMany( list ), inputs ),
-		warnings: () => page.evaluate( () => window.warnings ),
-		close: () => browser.close()
+		async roundTripMany( inputs ) {
+			if ( sinceStart >= RESTART_AFTER ) {
+				await restart();
+			}
+
+			sinceStart += inputs.length;
+
+			try {
+				return await evaluate( inputs );
+			} catch ( crash ) {
+				if ( stopping ) {
+					throw crash;
+				}
+
+				// Chrome closed the page, which it does when a tab runs out of memory. Start again and go one field at a
+				// time, so only a field that crashes it again is lost.
+				await restart();
+
+				const results = [];
+
+				for ( const input of inputs ) {
+					try {
+						results.push( ...await evaluate( [ input ] ) );
+					} catch ( again ) {
+						if ( stopping ) {
+							throw again;
+						}
+
+						results.push( { error: `the page crashed: ${ again.message }` } );
+						await restart();
+					}
+				}
+
+				return results;
+			}
+		},
+		async warnings() {
+			await restart();
+
+			return warnings;
+		},
+		close: () => {
+			browsers.delete( browser );
+
+			return browser.close();
+		}
 	};
 }
 
@@ -307,7 +393,7 @@ const report = {
 	input: path.basename( args.input ),
 	totals,
 	seconds: ( Date.now() - started ) / 1000,
-	toolbar: { ours: ours.toolbar, live: live && live.toolbar },
+	toolbar: { ours: ours.toolbar(), live: live && live.toolbar() },
 	warnings: { ours: await ours.warnings(), live: live && await live.warnings() },
 	pageErrors: { ours: ours.errors.slice( 0, 20 ), live: live && live.errors.slice( 0, 20 ) },
 	requestsAnsweredLocally: { ours: Object.fromEntries( ours.refused ), live: live && Object.fromEntries( live.refused ) },

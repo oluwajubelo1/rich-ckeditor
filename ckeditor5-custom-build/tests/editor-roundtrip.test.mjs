@@ -31,6 +31,8 @@ const unchanged = {
 	'block formula': `<p><math ${ NS } display="block"><mi>y</mi></math></p>`,
 	'escaped characters inside a formula': `<p><math ${ NS }><mo>&lt;</mo><mo>&amp;</mo><mtext>a "quote"</mtext></math></p>`,
 	'formula with a LaTeX annotation': `<p><math ${ NS }><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="LaTeX">x^2</annotation></semantics></math></p>`,
+	'formula after a space at the start of a table cell': `<figure class="table"><table><tbody><tr><td>&nbsp;<math ${ NS }><mi>d</mi></math></td></tr></tbody></table></figure>`,
+	'table cell holding only spaces': '<figure class="table"><table><tbody><tr><td>&nbsp; &nbsp;</td></tr></tbody></table></figure>',
 	'pasted WIRIS picture': '<p>27.3<img src="data:image/svg+xml;charset=utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3C%2Fsvg%3E"></p>'
 };
 
@@ -39,6 +41,13 @@ for ( const [ name, html ] of Object.entries( unchanged ) ) {
 		assert.equal( await editor.roundTrip( html ), html );
 	} );
 }
+
+test( 'keeps the spaces before bold text at the start of a table cell, like the live editor', async () => {
+	assert.equal(
+		await editor.roundTrip( '<figure class="table"><table><tbody><tr><td>&nbsp; &nbsp; <strong>40,000</strong></td></tr></tbody></table></figure>' ),
+		'<figure class="table"><table><tbody><tr><td>&nbsp; &nbsp;&nbsp;<strong>40,000</strong></td></tr></tbody></table></figure>'
+	);
+} );
 
 test( 'wraps a bare formula in a paragraph, like the live editor', async () => {
 	assert.equal(
