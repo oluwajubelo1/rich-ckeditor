@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# generated editor bundles
+ckeditor5-custom-build/build/
+public/ckeditor.js
+src/vendor/
+
+# local data pulled by the round-trip check (question content stays off git)
+ckeditor5-custom-build/tools/roundtrip/data/
+ckeditor5-custom-build/tools/roundtrip/reports/
