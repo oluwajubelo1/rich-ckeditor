@@ -40,6 +40,7 @@ import Underline from '@ckeditor/ckeditor5-basic-styles/src/underline';
 import WordCount from '@ckeditor/ckeditor5-word-count/src/wordcount';
 import ButtonView from '@ckeditor/ckeditor5-ui/src/button/buttonview';
 
+import KeepLeadingSpaces from './keepleadingspaces.js';
 import MathFormula from './math/math.js';
 
 export default class ClassicEditor extends ClassicEditorBase {}
@@ -70,6 +71,7 @@ ClassicEditor.builtinPlugins = [
 	Indent,
 	IndentBlock,
 	Italic,
+	KeepLeadingSpaces,
 	Link,
 	List,
 	MathFormula,
