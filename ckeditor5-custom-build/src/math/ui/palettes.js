@@ -117,8 +117,10 @@ export const MATH_PALETTES = [
 			item( '\\left(\\begin{matrix}#0\\\\#?\\end{matrix}\\right)', 'Column vector' ),
 			item( '\\begin{array}{l}#0\\\\#?\\end{array}', 'Lines, one under the other' ),
 			item( '\\begin{array}{c|c}#0&#?\\\\#?&#?\\end{array}', 'Table with a line between columns' ),
-			// The field can't draw the line under a row (\hline); the editor shows it once the formula is saved.
-			item( '\\begin{array}{c|c}#0&#?\\\\\\hline #?&#?\\end{array}', 'Table with a line under the first row (shown after saving)' ),
+			// The field can't draw a line under a row (\hline); the editor shows it once the formula is saved. The button
+			// underlines the first row instead, as MathLive can't draw \hline either.
+			item( '\\begin{array}{c|c}#0&#?\\\\\\hline #?&#?\\end{array}', 'Table with a line under the first row (shown after saving)',
+				'\\begin{array}{c|c}\\underline{#0}&\\underline{#?}\\\\#?&#?\\end{array}' ),
 			action( 'addRowAfter', 'Add a row below', '\\begin{matrix}\\blacksquare\\\\\\square\\end{matrix}' ),
 			action( 'addColumnAfter', 'Add a column to the right', '\\begin{matrix}\\blacksquare&\\square\\end{matrix}' ),
 			action( 'removeRow', 'Remove this row', '\\begin{matrix}\\blacksquare\\\\\\times\\end{matrix}' ),
@@ -137,8 +139,9 @@ export const MATH_PALETTES = [
 			item( '\\int #?', 'Integral', '\\int' ),
 			item( '\\iint #?', 'Double integral', '\\iint' ),
 			item( '\\oint #?', 'Contour integral', '\\oint' ),
-			symbol( '\\mathrm{d}', 'Differential d' ),
-			item( '\\frac{\\mathrm{d}#?}{\\mathrm{d}#?}', 'Derivative' ),
+			// MathLive's own upright d: after \mathrm{d}, the letter typed next would be upright too. Saved as \mathrm{d}.
+			symbol( '\\differentialD', 'Differential d' ),
+			item( '\\frac{\\differentialD #?}{\\differentialD #?}', 'Derivative' ),
 			item( '\\frac{\\partial #?}{\\partial #?}', 'Partial derivative' ),
 			symbol( '\\partial', 'Partial' ),
 			symbol( '\\nabla', 'Nabla' ),
@@ -334,6 +337,40 @@ export const CHEMISTRY_PALETTE = {
 		symbol( '\\times', 'Times' ),
 		item( '\\frac{#0}{#?}', 'Fraction' )
 	]
+};
+
+// Typing a function name sets it upright, as WIRIS did, at the start of a word only. MathLive's own list also turns
+// words into symbols, even inside other words ("Score" into Sc∨e, "number" into ν mber), which WIRIS never did, so
+// letters typed in a math formula otherwise stay as typed.
+const WORD_START = 'nothing+digit+function+frac+surd+binop+relop+punct+array+openfence+closefence+space';
+const FUNCTION_NAMES = [
+	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan',
+	'log', 'ln', 'lg', 'exp', 'lim', 'max', 'min', 'det', 'gcd'
+];
+
+export const MATH_SHORTCUTS = {
+	...Object.fromEntries( FUNCTION_NAMES.map( name => [ name, { after: WORD_START, value: `\\${ name }` } ] ) ),
+	cosec: { after: WORD_START, value: '\\operatorname{cosec}' },
+	sqrt: { after: WORD_START, value: '\\sqrt{#?}' },
+	deg: { after: 'digit+space', value: '\\degree' },
+	'xx': '\\times',
+	'*': '\\cdot',
+	'+-': '\\pm',
+	'!=': '\\ne',
+	'>=': '\\ge',
+	'<=': '\\le',
+	'~~': '\\approx',
+	'->': '\\to',
+	'-->': '\\longrightarrow',
+	'<--': '\\longleftarrow',
+	'=>': '\\Rightarrow',
+	'<=>': '\\iff',
+	'<->': '\\leftrightarrow',
+	'...': '\\ldots',
+	"''": '^{\\doubleprime}',
+	'%': '\\%',
+	'&': '\\&',
+	'$': '\\$'
 };
 
 // Typed in a chemistry formula, letters are element symbols, so only the arrow shortcuts stay.

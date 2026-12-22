@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MATH_PALETTES, CHEMISTRY_PALETTE, insertedLatex } from '../src/math/ui/palettes.js';
+import { MATH_PALETTES, CHEMISTRY_PALETTE, MATH_SHORTCUTS, insertedLatex } from '../src/math/ui/palettes.js';
 import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { document } from './support/dom.mjs';
 import { tagsThePhoneSkips } from './support/phone.mjs';
@@ -41,6 +41,29 @@ test( 'palettes: the actions are commands the field has', () => {
 	const actions = MATH_PALETTES.flatMap( palette => palette.items ).filter( paletteItem => paletteItem.command );
 
 	assert.deepEqual( actions.map( paletteItem => paletteItem.command ).sort(), [ ...MATRIX_COMMANDS, 'text' ].sort() );
+} );
+
+test( 'typing shortcuts: each one gives LaTeX that saves as tags the phone app draws', () => {
+	for ( const [ typed, shortcut ] of Object.entries( MATH_SHORTCUTS ) ) {
+		const latex = ( typeof shortcut === 'string' ? shortcut : shortcut.value ).replace( /#\?/g, 'x' );
+
+		assert.deepEqual( tagsThePhoneSkips( save( `2${ latex }`, false ) ), [], `${ typed }: ${ latex }` );
+	}
+} );
+
+test( 'typing shortcuts: no plain word becomes a symbol, and function names only turn upright at the start of a word', () => {
+	// xx for × is the one letter shortcut kept as it is: no word has a double x.
+	const words = Object.keys( MATH_SHORTCUTS ).filter( typed => /^[a-z]+$/.test( typed ) && typed !== 'xx' );
+
+	for ( const typed of words ) {
+		const shortcut = MATH_SHORTCUTS[ typed ];
+
+		assert.equal( typeof shortcut, 'object', typed );
+		assert.ok( shortcut.after, typed );
+		assert.ok( !shortcut.after.split( '+' ).includes( 'letter' ), typed );
+	}
+
+	assert.ok( !( 'or' in MATH_SHORTCUTS ) && !( 'and' in MATH_SHORTCUTS ) && !( 'nu' in MATH_SHORTCUTS ) );
 } );
 
 test( 'chemistry palette: states and charges save like ChemType saved them', () => {
