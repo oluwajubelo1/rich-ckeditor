@@ -63,6 +63,11 @@ module.exports = {
     module: {
         rules: [
             {
+                // CKEditor 38 imports its own modules without file extensions; this package is "type": "module"
+                test: /\.m?js$/,
+                resolve: { fullySpecified: false }
+            },
+            {
                 test: /\.svg$/,
                 use: ['raw-loader']
             },
