@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Editor test page</title>
+	<script src="../../build/ckeditor.js"></script>
+</head>
+<body>
+	<div id="editor"></div>
+	<script>
+		// Same config the admin's text-entry.vue passes today.
+		window.ADMIN_CONFIG = {
+			height: '300px',
+			autoGrow_minHeight: '80',
+			fontSize_sizes: '11px',
+			toolbar: [
+				'heading', '|', 'bold', 'italic', 'underline', '|',
+				'numberedList', 'bulletedList', 'superscript', 'subscript', 'indent', 'outdent', '|',
+				'blockQuote', 'link', 'insertTable', 'imageUpload', 'sourceEditing', '|',
+				'undo', 'redo', '|', 'mathType', 'chemType'
+			],
+			removePlugins: [ 'EasyImage', 'mediaEmbed', 'indent', 'outdent' ],
+			ckfinder: { uploadUrl: 'https://example.invalid/upload' }
+		};
+
+		window.warnings = [];
+		const originalWarn = console.warn;
+		console.warn = ( ...args ) => {
+			window.warnings.push( args.map( String ).join( ' ' ) );
+			originalWarn.apply( console, args );
+		};
+
+		window.editorReady = ClassicEditor.create( document.querySelector( '#editor' ), window.ADMIN_CONFIG )
+			.then( editor => {
+				window.editor = editor;
+				return true;
+			} );
+
+		window.roundTrip = html => {
+			window.editor.setData( html );
+			return window.editor.getData();
+		};
+	</script>
+</body>
+</html>
