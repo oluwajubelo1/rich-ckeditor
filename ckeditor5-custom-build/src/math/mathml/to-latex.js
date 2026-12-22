@@ -51,12 +51,12 @@ const NAMED_SPACES = {
  * @returns {{ latex: string, chemistry: boolean, lossy: string[] }} `lossy` names anything the LaTeX can't keep.
  */
 export function mathmlToLatex( mathElement ) {
-	const state = { lossy: new Set(), variant: null };
 	const classes = ( mathElement.getAttribute( 'class' ) || '' ).split( /\s+/ );
+	const state = { lossy: new Set(), variant: null, chemistry: classes.includes( CHEMISTRY_CLASS ) };
 
 	return {
 		latex: convertSequence( rootChildren( mathElement ), state ).replace( / {2,}/g, ' ' ).replace( /^ +|(?<!\\) +$/g, '' ),
-		chemistry: classes.includes( CHEMISTRY_CLASS ),
+		chemistry: state.chemistry,
 		lossy: [ ...state.lossy ]
 	};
 }
@@ -384,7 +384,8 @@ function identifierTex( { text, variant }, state ) {
 function convertSingleIdentifier( char, variant, state ) {
 	if ( LATIN.test( char ) || /^[0-9]$/.test( char ) ) {
 		if ( !variant || variant === 'italic' ) {
-			return char;
+			// A chemistry formula saves a bare letter upright, as ChemType drew it, so an italic one needs marking.
+			return state.chemistry && LATIN.test( char ) ? `\\mathit{${ char }}` : char;
 		}
 
 		const command = LETTER_VARIANTS[ variant ];

@@ -30,6 +30,8 @@ const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 const GREEK_CAPITAL = /^[\u0391-\u03a9]$/;
 // Letters a single-character <mi> draws in italic; mathvariant normal or italic changes nothing for others.
 const AUTO_ITALIC = /^[A-Za-z\u0131\u0237\u0391-\u03a9\u03b1-\u03c9\u03d1\u03d5\u03d6\u03f0\u03f1\u03f4\u03f5\u2202\u2207]$/;
+const LATIN_LETTER = /^[A-Za-z]$/;
+const ITALIC_MARK = 'c54-italic';
 const TEXT_PIECES = /[\s\u00a0]|[\p{L}\p{M}]+|\p{N}+(?:[.,]\p{N}+)*|[\s\S]/gu;
 
 /**
@@ -40,13 +42,17 @@ const TEXT_PIECES = /[\s\u00a0]|[\p{L}\p{M}]+|\p{N}+(?:[.,]\p{N}+)*|[\s\S]/gu;
  * With `canonical` it also flattens rows and folds a few equivalent forms together, so two formulas that draw
  * the same compare equal as strings.
  *
+ * With `uprightLetters` (MathML drawn from a chemistry formula's LaTeX) bare letters turn upright, as ChemType drew
+ * them, and letters typed side by side become one symbol, as ChemType saved Cl or SO.
+ *
  * @param {Element} mathElement
- * @param {{ chemistry?: boolean, display?: boolean, canonical?: boolean }} [options]
+ * @param {{ chemistry?: boolean, display?: boolean, canonical?: boolean, uprightLetters?: boolean }} [options]
  * @returns {string}
  */
-export function normaliseMathml( mathElement, { chemistry, display, canonical = false } = {} ) {
+export function normaliseMathml( mathElement, { chemistry, display, canonical = false, uprightLetters = false } = {} ) {
 	const options = { canonical };
-	const tree = stripTemmlArtifacts( fromDom( mathElement ) );
+	const stripped = stripTemmlArtifacts( fromDom( mathElement ) );
+	const tree = uprightLetters ? uprightChemistryLetters( stripped, false ) : stripped;
 	let children = sequence( tree.children, options, {} );
 
 	if ( children.length === 1 && children[ 0 ].name === 'mrow' ) {
@@ -99,6 +105,44 @@ function fromDom( node ) {
 	}
 
 	return element( node.localName, attrs, children );
+}
+
+function hasClass( node, name ) {
+	return ( node.attrs.class || '' ).split( /\s+/ ).includes( name );
+}
+
+// The chemistry LaTeX marks an italic letter with \mathit, which from-latex.js draws inside this class.
+function uprightChemistryLetters( node, italic ) {
+	const marked = italic || hasClass( node, ITALIC_MARK );
+
+	if ( !node.children ) {
+		return !marked && node.name === 'mi' && !node.attrs.mathvariant && LATIN_LETTER.test( node.text ) ?
+			{ ...uprightLetter( node.text ), attrs: { ...node.attrs, mathvariant: 'normal' } } : node;
+	}
+
+	return { ...node, children: mergeTypedLetters( node.children.map( child => uprightChemistryLetters( child, marked ) ) ) };
+}
+
+function uprightLetter( text ) {
+	return { ...token( 'mi', text, text.length > 1 ? {} : { mathvariant: 'normal' } ), typed: true };
+}
+
+function mergeTypedLetters( children ) {
+	const merged = [];
+
+	for ( const child of children ) {
+		const previous = merged[ merged.length - 1 ];
+
+		if ( previous && previous.typed && child.typed ) {
+			merged[ merged.length - 1 ] = uprightLetter( previous.text + child.text );
+		} else if ( previous && previous.typed && SUBSUP.has( child.name ) && child.children[ 0 ] && child.children[ 0 ].typed ) {
+			merged[ merged.length - 1 ] = { ...child, children: [ uprightLetter( previous.text + child.children[ 0 ].text ), ...child.children.slice( 1 ) ] };
+		} else {
+			merged.push( child );
+		}
+	}
+
+	return merged;
 }
 
 function isApplyFunction( node ) {
