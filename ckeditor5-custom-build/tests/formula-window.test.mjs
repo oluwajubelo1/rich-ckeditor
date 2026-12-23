@@ -147,6 +147,28 @@ test( 'typing a formula and pressing Enter puts it where the cursor was', async 
 	assert.equal( await data(), `<p>Solve<math ${ NS }><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></math></p>` );
 } );
 
+test( 'opened from the toolbar\'s "more" menu, the window still gets the keys', async () => {
+	// A narrow editor, like the admin's study notes column, tucks the formula buttons into that menu.
+	await page.setViewport( { width: 560, height: 900 } );
+
+	try {
+		await load( '<p>Solve</p>' );
+		await page.waitForSelector( '.ck-toolbar__grouped-dropdown', { visible: true } );
+		await page.click( '.ck-toolbar__grouped-dropdown > button' );
+		await page.click( '.ck-toolbar__grouped-dropdown button[data-cke-tooltip-text="Math formula"]' );
+		await page.waitForFunction( selector => document.activeElement === document.querySelector( selector ),
+			{ timeout: 3000 }, `${ WINDOW } math-field` );
+
+		await page.keyboard.type( 'x^2', { delay: 20 } );
+		await page.keyboard.press( 'Enter' );
+
+		assert.equal( await windowOpen(), false );
+		assert.equal( await data(), `<p>Solve<math ${ NS }><msup><mi>x</mi><mn>2</mn></msup></math></p>` );
+	} finally {
+		await page.setViewport( { width: 1280, height: 900 } );
+	}
+} );
+
 test( 'a palette button adds its piece, and Tab moves to the next empty box', async () => {
 	await load( '<p>A</p>' );
 	await clickButton( 'Math formula' );
