@@ -211,3 +211,28 @@ test( 'the base of a root sits in a row, so the root clears a power in it', () =
 		math( '<mroot><mrow><msup><mi>x</mi><mn>3</mn></msup></mrow><mn>3</mn></mroot>' )
 	);
 } );
+
+test( 'a power on a closing bracket or bar becomes a power on the whole bracket', () => {
+	assert.equal(
+		shown( '<mo>(</mo><mi>a</mi><mo>-</mo><mi>b</mi><msup><mo>)</mo><mn>2</mn></msup>' ),
+		math( '<msup><mrow><mo>(</mo><mi>a</mi><mo>-</mo><mi>b</mi><mo>)</mo></mrow><mn>2</mn></msup>' )
+	);
+	assert.equal(
+		shown( '<mo>|</mo><mn>3</mn><msup><mo>|</mo><mn>2</mn></msup><mo>+</mo><mo>|</mo><mn>5</mn><msub><mo>|</mo><mi>n</mi></msub>' ),
+		math( '<msup><mrow><mo>|</mo><mn>3</mn><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><msub><mrow><mo>|</mo><mn>5</mn><mo>|</mo></mrow><mi>n</mi></msub>' )
+	);
+} );
+
+test( 'a closing bar that WIRIS put in a row with what follows it still pairs with its opening bar', () => {
+	assert.equal(
+		shown( '<mo>|</mo><mn>9</mn><mrow><msup><mo>|</mo><mn>2</mn></msup><mo>+</mo></mrow><mo>|</mo><mn>1</mn><msup><mo>|</mo><mn>2</mn></msup>' ),
+		math( '<msup><mrow><mo>|</mo><mn>9</mn><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>|</mo><mn>1</mn><mo>|</mo></mrow><mn>2</mn></msup>' )
+	);
+} );
+
+test( 'a power on a bracket with nothing to pair, and a row opening with one, are left as they are', () => {
+	assert.equal(
+		shown( '<mi>x</mi><msup><mo>)</mo><mn>2</mn></msup><mrow><mo>]</mo><mi>y</mi></mrow>' ),
+		math( '<mi>x</mi><msup><mo>)</mo><mn>2</mn></msup><mrow><mo>]</mo><mi>y</mi></mrow>' )
+	);
+} );

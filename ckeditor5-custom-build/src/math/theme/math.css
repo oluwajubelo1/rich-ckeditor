@@ -1,6 +1,7 @@
 .ck-content .c54-math {
 	display: inline-block;
-	padding: 0 1px;
+	/* Room above and below, so formulas on lines next to each other don't touch. */
+	padding: 0.15em 1px;
 	vertical-align: middle;
 	line-height: normal;
 }

@@ -97,6 +97,7 @@ const SPACING_ACCENTS = {
 // and in |A| = |…| only the first bar did. Each pair of brackets or bars gets a row of its own, as WIRIS drew them.
 const BARS = new Set( [ '|', '\u2016', '\u2223', '\u2225' ] );
 const CLOSING = { '(': ')', '[': ']', '{': '}', '\u27E8': '\u27E9', '\u2308': '\u2309', '\u230A': '\u230B' };
+const SCRIPTED = new Set( [ 'msup', 'msub', 'msubsup' ] );
 
 const TABLE_LINE = /^(solid|dashed)$/;
 const ALIGNMENT = /^(left|center|right)$/;
@@ -327,25 +328,58 @@ function linesOf( children, target ) {
 	return [ create( target, 'mtable', { class: 'c54-math__lines' }, rows ) ];
 }
 
+// WIRIS put a power on the closing bracket or bar itself: (x − y)² is <mo>(</mo>…<msup><mo>)</mo><mn>2</mn></msup>.
+const fenceOf = element => isOperator( element ) ? element :
+	SCRIPTED.has( element?.localName ) && isOperator( element.firstElementChild ) ? element.firstElementChild : null;
+
 function pairFences( children, target ) {
 	const result = [];
 	const open = [];
+	const queue = [ ...children ];
 
-	for ( const child of children ) {
-		const text = isOperator( child ) ? textOf( child ) : '';
-		const bar = BARS.has( text );
-		const opener = bar ? -1 : open.findLastIndex( entry => !entry.bar && CLOSING[ entry.text ] === text );
-		const pair = bar ? open.at( -1 ) : open[ opener ];
+	// Where in `open` the fence that this text would close is, or -1.
+	const closed = text => {
+		if ( BARS.has( text ) ) {
+			const last = open.at( -1 );
 
-		if ( pair && ( bar ? pair.bar && pair.text === text && result.length > pair.at + 1 : true ) ) {
-			open.length = bar ? open.length - 1 : opener;
-			result.push( create( target, 'mrow', {}, [ ...result.splice( pair.at ), child ] ) );
+			return last?.bar && last.text === text && result.length > last.at + 1 ? open.length - 1 : -1;
+		}
+
+		return open.findLastIndex( entry => !entry.bar && CLOSING[ entry.text ] === text );
+	};
+
+	while ( queue.length ) {
+		const child = queue.shift();
+		const lead = child.localName === 'mrow' && !child.attributes.length ? fenceOf( child.firstElementChild ) : null;
+
+		// WIRIS also put such a closing bar in a row with what follows it: <mrow><msup><mo>|</mo>…</msup><mo>+</mo></mrow>.
+		if ( lead && closed( textOf( lead ) ) >= 0 ) {
+			queue.unshift( ...child.childNodes );
 
 			continue;
 		}
 
-		if ( bar || CLOSING[ text ] ) {
-			open.push( { at: result.length, text, bar } );
+		const fence = fenceOf( child );
+		const text = fence ? textOf( fence ) : '';
+		const index = fence ? closed( text ) : -1;
+
+		if ( index >= 0 ) {
+			const row = create( target, 'mrow', {}, [ ...result.splice( open[ index ].at ), fence ] );
+
+			open.length = index;
+
+			if ( fence !== child ) {
+				// The power now belongs to the whole bracket: <msup><mrow>(…)</mrow><mn>2</mn></msup>.
+				child.prepend( row );
+			}
+
+			result.push( fence === child ? row : child );
+
+			continue;
+		}
+
+		if ( fence === child && ( BARS.has( text ) || CLOSING[ text ] ) ) {
+			open.push( { at: result.length, text, bar: BARS.has( text ) } );
 		}
 
 		result.push( child );
