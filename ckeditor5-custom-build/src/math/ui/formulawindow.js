@@ -77,6 +77,16 @@ export default class FormulaWindow {
 		this._latexInput.value = this._session.baseline;
 		this._field.focus();
 
+		// A toolbar's "more" menu gives the focus back to its own button as it closes, right after this. MathLive
+		// takes the focus 60 ms after focus() and gives up if something else took it meanwhile, so ask again later.
+		const session = this._session;
+
+		setTimeout( () => {
+			if ( this._session === session && !this._element.contains( document.activeElement ) ) {
+				this._field.focus();
+			}
+		}, 100 );
+
 		return new Promise( resolve => {
 			this._session.resolve = resolve;
 		} );
