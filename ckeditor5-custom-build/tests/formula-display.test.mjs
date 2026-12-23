@@ -180,3 +180,24 @@ test( 'a power under a root leaves a gap below the root\'s top line', async () =
 
 	assert.ok( gap > 0.3, `the power starts ${ gap.toFixed( 2 ) }em below the top of the root` );
 } );
+
+test( 'both brackets are the same height when the power sits on the closing one', async () => {
+	const html = `<p><math ${ NS }><mi>Z</mi><mo>=</mo><msqrt><msup><mi>R</mi><mn>2</mn></msup><mo>+</mo><mo>(</mo>` +
+		'<msub><mi>X</mi><mi>L</mi></msub><mo>−</mo><msub><mi>X</mi><mi>C</mi></msub><msup><mo>)</mo><mn>2</mn></msup></msqrt></math></p>';
+	const [ opening, closing ] = await show( html, rendering => [ ...rendering.querySelectorAll( 'mo' ) ]
+		.filter( mo => /[()]/.test( mo.textContent ) )
+		.map( mo => Math.round( mo.getBoundingClientRect().height ) ) );
+
+	assert.equal( opening, closing );
+} );
+
+test( 'formulas on lines next to each other leave a gap between them', async () => {
+	const fraction = `<math ${ NS }><mi>M</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mi>x</mi></mrow><mi>n</mi></mfrac></math>`;
+	const gap = await show( `<p>${ fraction }<br>${ fraction }</p>`, rendering => {
+		const [ upper, lower ] = [ ...rendering.closest( '.ck-editor__editable' ).querySelectorAll( 'math' ) ];
+
+		return lower.getBoundingClientRect().top - upper.getBoundingClientRect().bottom;
+	} );
+
+	assert.ok( gap >= 3, `${ gap.toFixed( 1 ) }px between the formulas` );
+} );
