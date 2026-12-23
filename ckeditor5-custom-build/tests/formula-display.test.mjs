@@ -201,3 +201,14 @@ test( 'formulas on lines next to each other leave a gap between them', async () 
 
 	assert.ok( gap >= 3, `${ gap.toFixed( 1 ) }px between the formulas` );
 } );
+
+test( 'both braces of a pair that WIRIS split in two are the same height', async () => {
+	const half = n => `<mfrac><mn>1</mn><mn>2</mn></mfrac><mfenced><mrow><mn>${ n }</mn><mo>+</mo><mn>1</mn></mrow></mfenced>`;
+	const html = `<p><math ${ NS }><mfenced close="" open="{"><mrow>${ half( 3 ) }<mo>,</mo>` +
+		`<mfenced close="}" open=""><mrow>${ half( 5 ) }</mrow></mfenced></mrow></mfenced></math></p>`;
+	const [ opening, closing ] = await show( html, rendering => [ ...rendering.querySelectorAll( 'mo' ) ]
+		.filter( mo => /[{}]/.test( mo.textContent ) )
+		.map( mo => Math.round( mo.getBoundingClientRect().height ) ) );
+
+	assert.equal( opening, closing );
+} );

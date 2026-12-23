@@ -236,3 +236,21 @@ test( 'a power on a bracket with nothing to pair, and a row opening with one, ar
 		math( '<mi>x</mi><msup><mo>)</mo><mn>2</mn></msup><mrow><mo>]</mo><mi>y</mi></mrow>' )
 	);
 } );
+
+test( 'a bracket pair that WIRIS split into two one-sided <mfenced> becomes one pair again', () => {
+	assert.equal(
+		shown( '<mfenced open="{" close=""><mi>a</mi></mfenced><mo>,</mo><mfenced open="" close="}"><mi>b</mi></mfenced>' ),
+		math( '<mrow><mo fence="true" form="prefix">{</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo fence="true" form="postfix">}</mo></mrow>' )
+	);
+	assert.equal(
+		shown( '<mfenced open="{" close=""><mrow><mi>a</mi><mo>,</mo><mfenced open="" close="}"><mi>b</mi></mfenced></mrow></mfenced>' ),
+		math( '<mrow><mo fence="true" form="prefix">{</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo fence="true" form="postfix">}</mo></mrow>' )
+	);
+} );
+
+test( 'a one-sided bracket with no partner, as for cases, keeps its own row', () => {
+	assert.equal(
+		shown( '<mi>f</mi><mo>=</mo><mfenced open="{" close=""><mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable></mfenced>' ),
+		math( '<mi>f</mi><mo>=</mo><mrow><mo fence="true" form="prefix">{</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable></mrow>' )
+	);
+} );
