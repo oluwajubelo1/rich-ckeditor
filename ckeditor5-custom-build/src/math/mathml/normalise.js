@@ -11,7 +11,7 @@ const CLOSING_FENCES = new Set( Array.from( ')]}|‖⟩〉⌋⌉' ) );
 const FENCES = new Set( [ ...OPENING_FENCES, ...CLOSING_FENCES ] );
 
 // Temml draws accents with different characters from the ones WIRIS saved.
-const ACCENT_SHAPES = { '\u203e': '\u00af', '\u02c9': '\u00af', '\u02c6': '^', '\u23e0': '\u23dc', '\u20d7': '\u2192' };
+const ACCENT_SHAPES = { '\u203e': '\u00af', '\u02c9': '\u00af', '\u02c6': '^', '\u02dc': '~', '\u23e0': '\u23dc', '\u20d7': '\u2192' };
 
 // What Temml draws above a letter for each combining mark's LaTeX accent, after ACCENT_SHAPES.
 const COMBINING_SHAPES = {
@@ -34,7 +34,7 @@ const LATIN_LETTER = /^[A-Za-z]$/;
 const ITALIC_MARK = 'c54-italic';
 const PHONE_ROWS = new Set( [ 'math', 'mrow', 'mtd', 'msqrt', 'menclose', 'mphantom', 'mstyle' ] );
 const BOX_STYLE = 'border:1px solid;padding:0.1em 0.2em';
-const PHONE_ACCENTS = { mover: { '^': '\u02c6' }, munder: { _: '\u00af' } };
+const PHONE_ACCENTS = { mover: { '^': '\u02c6', '~': '\u02dc' }, munder: { _: '\u00af' } };
 const TEXT_PIECES = /[\s\u00a0]|[\p{L}\p{M}]+|\p{N}+(?:[.,]\p{N}+)*|[\s\S]/gu;
 
 /**
@@ -127,7 +127,10 @@ function uprightChemistryLetters( node, italic ) {
 			{ ...uprightLetter( node.text ), attrs: { ...node.attrs, mathvariant: 'normal' } } : node;
 	}
 
-	return { ...node, children: mergeTypedLetters( node.children.map( child => uprightChemistryLetters( child, marked ) ) ) };
+	const children = node.children.map( child => uprightChemistryLetters( child, marked ) );
+
+	// Only letters side by side join: a subscript, power or fraction keeps its parts (K_c is not Kc).
+	return { ...node, children: SCRIPTED.has( node.name ) || node.name === 'mmultiscripts' ? children : mergeTypedLetters( children ) };
 }
 
 function uprightLetter( text ) {
@@ -914,7 +917,8 @@ function forPhones( node ) {
 		return element( 'mrow', { style: BOX_STYLE }, children );
 	}
 
-	// The phone writes an accent as a script, and x^{^} or x_{_} is LaTeX it can't read; these draw the same.
+	// The phone writes an accent as a script, and x^{^} or x_{_} is LaTeX it can't read, and x^{~} draws no tilde;
+	// these draw the same.
 	const accent = PHONE_ACCENTS[ node.name ] && children[ 1 ] && children[ 1 ].name === 'mo' && PHONE_ACCENTS[ node.name ][ children[ 1 ].text ];
 
 	if ( accent ) {

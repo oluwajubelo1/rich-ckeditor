@@ -7,7 +7,7 @@ import { normaliseMathml } from '../src/math/mathml/normalise.js';
 import { document, parseMath } from './support/dom.mjs';
 import temml from 'temml';
 
-import { phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
+import { partsMissing, phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
 const NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 const parseHtml = html => {
@@ -45,6 +45,7 @@ const cases = [
 	[ 'x bar', '\\bar{x}', '<mover><mi>x</mi><mo>¯</mo></mover>' ],
 	[ 'line segment', '\\overline{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>¯</mo></mover>' ],
 	[ 'hat, with the circumflex the phone can read', '\\hat{x}', '<mover><mi>x</mi><mo>\u02c6</mo></mover>' ],
+	[ 'tilde, with the small tilde the phone draws (~ is a space in its LaTeX)', '\\tilde{x}', '<mover><mi>x</mi><mo>\u02dc</mo></mover>' ],
 	[ 'line under, with the macron the phone can read', '\\underline{x}', '<munder><mi>x</mi><mo>\u00af</mo></munder>' ],
 	[ 'arc', '\\overgroup{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>⏜</mo></mover>' ],
 	[ 'anything over anything', '\\overset{a}{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mi>a</mi></mover>' ],
@@ -105,6 +106,20 @@ test( 'saving: letters typed in a chemistry formula stay upright and join up, as
 		'<mn>2</mn><msub><mi mathvariant="normal">H</mi><mn>2</mn></msub><msub><mi>SO</mi><mn>4</mn></msub><mo>+</mo>' +
 		'<msub><mi>NaCl</mi><mrow><mo stretchy="false">(</mo><mi>aq</mi><mo stretchy="false">)</mo></mrow></msub><mo>→</mo>' +
 		'<msub><mi>Na</mi><mn>2</mn></msub><msub><mi>SO</mi><mn>4</mn></msub>', ' class="wrs_chemistry"' ) );
+} );
+
+test( 'saving: letters in a chemistry subscript, power or fraction stay in their own part', () => {
+	const chemistry = latex => save( latex, { chemistry: true } );
+	const upright = letter => `<mi mathvariant="normal">${ letter }</mi>`;
+
+	assert.equal( chemistry( 'K_{c}' ), wiris( `<msub>${ upright( 'K' ) }${ upright( 'c' ) }</msub>`, ' class="wrs_chemistry"' ) );
+	assert.equal( chemistry( 'E^{o}' ), wiris( `<msup>${ upright( 'E' ) }${ upright( 'o' ) }</msup>`, ' class="wrs_chemistry"' ) );
+	assert.equal( chemistry( '\\frac{P}{T}' ), wiris( `<mfrac>${ upright( 'P' ) }${ upright( 'T' ) }</mfrac>`, ' class="wrs_chemistry"' ) );
+	assert.equal( chemistry( 'pK_{a}' ), wiris( `<msub><mi>pK</mi>${ upright( 'a' ) }</msub>`, ' class="wrs_chemistry"' ) );
+
+	for ( const latex of [ 'C_{n}H_{2n+2}', '\\Delta H^{o}', 'K_{sp}', '{}_{x}^{x}X', 'x_{x}^{x}', '\\sqrt[n]{x}' ] ) {
+		assert.deepEqual( partsMissing( chemistry( latex ) ), [], latex );
+	}
 } );
 
 test( 'saving: a marked italic letter stays italic in a chemistry formula, and maths letters stay italic', () => {
@@ -178,6 +193,8 @@ const roundTrips = [
 	[ 'WIRIS line break at the end', '<mi>x</mi><mo>=</mo><mn>1</mn><mspace linebreak="newline"/><mi>y</mi><mspace linebreak="newline"/>' ],
 	[ 'WIRIS line under', '<munder><mi>x</mi><mo>_</mo></munder>' ],
 	[ 'WIRIS hat', '<mover><mi>x</mi><mo>^</mo></mover>' ],
+	[ 'WIRIS tilde', '<mover><mi>x</mi><mo>~</mo></mover>' ],
+	[ 'equilibrium constant in a chemistry formula', '<msub><mi mathvariant="normal">K</mi><mi mathvariant="normal">c</mi></msub>', ' class="wrs_chemistry"' ],
 	[ 'isotope with a charge', '<mmultiscripts><mi mathvariant="normal">U</mi><none/><mrow><mn>2</mn><mo>+</mo></mrow><mprescripts/><mn>92</mn><mn>238</mn></mmultiscripts>', ' class="wrs_chemistry"' ]
 ];
 
@@ -191,6 +208,7 @@ const PHONE_CANNOT_READ = new Set( [ 'degree, percent and hash are operators' ] 
 test( 'saving: the phone app can read every saved formula', () => {
 	for ( const [ name, latex ] of cases.filter( ( [ name ] ) => !PHONE_CANNOT_READ.has( name ) ) ) {
 		phoneReads( save( latex ), name );
+		assert.deepEqual( partsMissing( save( latex ) ), [], name );
 	}
 
 	for ( const [ , inner, attributes ] of roundTrips ) {

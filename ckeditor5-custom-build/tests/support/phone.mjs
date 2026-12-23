@@ -34,6 +34,20 @@ export function withoutPhoneOnlyBrackets( mathml ) {
 	return mathml.replace( PHONE_ONLY_BRACKETS, '' );
 }
 
+const PARTS = { mfrac: 2, msub: 2, msup: 2, msubsup: 3, munder: 2, mover: 2, munderover: 3, mroot: 2 };
+
+/**
+ * Scripts, fractions and roots in saved MathML that don't have all their parts. The phone draws nothing for one.
+ *
+ * @param {string} mathml
+ * @returns {string[]}
+ */
+export function partsMissing( mathml ) {
+	return [ ...parseMath( mathml ).querySelectorAll( Object.keys( PARTS ).join( ',' ) ) ]
+		.filter( element => element.children.length !== PARTS[ element.localName ] )
+		.map( element => element.outerHTML );
+}
+
 const PHONE_WORDS = {
 	sin: '\\sin', sinh: '\\sinh', csc: '\\csc', csch: 'csch', cos: '\\cos', cosh: '\\cosh', sec: '\\sec', sech: '\\sech',
 	tan: '\\tan', tanh: '\\tanh', cot: '\\cot', coth: '\\coth', log: '\\log', ln: '\\ln', '{': '\\{', '}': '\\}'
