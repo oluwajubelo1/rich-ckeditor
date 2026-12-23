@@ -10,8 +10,12 @@ export const PHONE_TAGS = [
 // hold nothing, and the phone has no tag that draws a box or a strike.
 export const SAME_AS_WIRIS = [ 'mspace', 'none', 'menclose' ];
 
-// Skipped on purpose: the <mfenced> around them draws growing round brackets on the phone instead.
-const PHONE_ONLY_BRACKETS = /<mfenced open="" close=""><mrow><mstyle><mo>\(<\/mo><\/mstyle>|<mstyle><mo>\)<\/mo><\/mstyle><\/mrow><\/mfenced>/g;
+// Skipped on purpose: the <mfenced> around the brackets draws growing round brackets on the phone instead, and a %
+// would hide the rest of the formula there.
+const SKIPPED_ON_PURPOSE = new RegExp( [
+	/<mfenced open="" close=""><mrow><mstyle><mo>\(<\/mo><\/mstyle>|<mstyle><mo>\)<\/mo><\/mstyle><\/mrow><\/mfenced>/.source,
+	/<mstyle><mo>%<\/mo><\/mstyle>/.source
+].join( '|' ), 'g' );
 
 /**
  * The tags in saved MathML that the phone app would skip.
@@ -20,18 +24,18 @@ const PHONE_ONLY_BRACKETS = /<mfenced open="" close=""><mrow><mstyle><mo>\(<\/mo
  * @returns {string[]}
  */
 export function tagsThePhoneSkips( mathml ) {
-	return ( withoutPhoneOnlyBrackets( mathml ).match( /(?<=<)[a-z]+/g ) || [] )
+	return ( withoutSkippedOnPurpose( mathml ).match( /(?<=<)[a-z]+/g ) || [] )
 		.filter( tag => !PHONE_TAGS.includes( tag ) && !SAME_AS_WIRIS.includes( tag ) );
 }
 
 /**
- * Saved MathML without the brackets the phone skips on purpose.
+ * Saved MathML without the brackets and percent signs the phone skips on purpose.
  *
  * @param {string} mathml
  * @returns {string}
  */
-export function withoutPhoneOnlyBrackets( mathml ) {
-	return mathml.replace( PHONE_ONLY_BRACKETS, '' );
+export function withoutSkippedOnPurpose( mathml ) {
+	return mathml.replace( SKIPPED_ON_PURPOSE, '' );
 }
 
 const PARTS = { mfrac: 2, msub: 2, msup: 2, msubsup: 3, munder: 2, mover: 2, munderover: 3, mroot: 2 };

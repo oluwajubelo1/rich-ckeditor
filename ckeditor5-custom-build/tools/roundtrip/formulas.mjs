@@ -17,7 +17,7 @@ import temml from 'temml';
 import { mathmlToLatex } from '../../src/math/mathml/to-latex.js';
 import { latexToMathml } from '../../src/math/mathml/from-latex.js';
 import { normaliseMathml } from '../../src/math/mathml/normalise.js';
-import { phoneLatex, withoutPhoneOnlyBrackets } from '../../tests/support/phone.mjs';
+import { phoneLatex, withoutSkippedOnPurpose } from '../../tests/support/phone.mjs';
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const { values: args } = parseArgs( {
@@ -182,7 +182,7 @@ for ( const [ markup, entry ] of formulas ) {
 		totals.phoneUnread++;
 	}
 
-	for ( const [ , tag ] of withoutPhoneOnlyBrackets( saved ).matchAll( /<([a-z]+)[\s/>]/g ) ) {
+	for ( const [ , tag ] of withoutSkippedOnPurpose( saved ).matchAll( /<([a-z]+)[\s/>]/g ) ) {
 		if ( !PHONE_TAGS.has( tag ) ) {
 			addTo( phoneGaps, tag, { ...entry, example: { where: entry.where, latex: imported.latex } }, examples );
 		}

@@ -270,6 +270,10 @@ test( 'a box saved for the phone app draws as the box the editor CSS draws', () 
 	);
 } );
 
+test( 'a percent saved for the phone app draws as before', () => {
+	assert.equal( shown( '<mn>40</mn><mstyle><mo>%</mo></mstyle>' ), shown( '<mn>40</mn><mo>%</mo>' ) );
+} );
+
 test( 'mstyle with settings, and mfenced with brackets, are not taken for the phone shapes', () => {
 	assert.match( shown( '<mstyle mathcolor="red"><mo>(</mo></mstyle>' ), /<mstyle mathcolor="red">/ );
 	assert.match( shown( '<mfenced open="" close="]"><mi>x</mi></mfenced>' ), /<mo fence="true" form="postfix">]<\/mo>/ );

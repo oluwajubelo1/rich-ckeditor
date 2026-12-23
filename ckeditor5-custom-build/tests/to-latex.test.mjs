@@ -26,6 +26,7 @@ const cases = [
 	[ 'square root of a sum', '<msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt>', '\\sqrt{b^{2}-4ac}' ],
 	[ 'invisible operators vanish', '<mi>f</mi><mo>&#x2061;</mo><mi>x</mi><mo>&#x2062;</mo><mi>y</mi>', 'fxy' ],
 	[ 'degree, percent and hash', '<mn>90</mn><mo>°</mo><mo>,</mo><mn>5</mn><mo>%</mo><mo>#</mo>', '90\\degree, 5\\%\\#' ],
+	[ 'percent as saved for the phone app', '<mn>5</mn><mstyle><mo>%</mo></mstyle><mo>+</mo><mn>1</mn>', '5\\%+1' ],
 	[ 'Unicode maths letters pasted from Word', '<mo>𝑥</mo><mo>+</mo><mi>𝐅</mi>', 'x+\\mathbf{F}' ],
 	[ 'bold identifier', '<mi mathvariant="bold">F</mi><mo>=</mo><mi>m</mi><mi mathvariant="bold">a</mi>', '\\mathbf{F}=m\\mathbf{a}' ],
 	[ 'default mfenced', '<mfenced><mn>1</mn><mn>2</mn></mfenced>', '\\left(1, 2\\right)' ],

@@ -49,7 +49,9 @@ const cases = [
 	[ 'line under, with the macron the phone can read', '\\underline{x}', '<munder><mi>x</mi><mo>\u00af</mo></munder>' ],
 	[ 'arc', '\\overgroup{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>⏜</mo></mover>' ],
 	[ 'anything over anything', '\\overset{a}{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mi>a</mi></mover>' ],
-	[ 'degree, percent and hash are operators', '90\\degree+5\\%\\#', '<mn>90</mn><mo>°</mo><mo>+</mo><mn>5</mn><mo>%</mo><mo>#</mo>' ],
+	[ 'degree, percent and hash are operators', '90\\degree+5\\%\\#', '<mn>90</mn><mo>°</mo><mo>+</mo><mn>5</mn><mstyle><mo>%</mo></mstyle><mo>#</mo>' ],
+	[ 'percent, in a part the phone skips (in its LaTeX % hides the rest)', '\\frac{40\\%}{20\\%}=2',
+		'<mfrac><mrow><mn>40</mn><mstyle><mo>%</mo></mstyle></mrow><mrow><mn>20</mn><mstyle><mo>%</mo></mstyle></mrow></mfrac><mo>=</mo><mn>2</mn>' ],
 	[ 'bold letters', '\\mathbf{F}=m\\boldsymbol{a}', '<mi mathvariant="bold">F</mi><mo>=</mo><mi>m</mi><mi mathvariant="bold-italic">a</mi>' ],
 	[ 'text becomes the tokens WIRIS wrote for words', '\\text{Total (kg)}',
 		'<mi>Total</mi><mo>&nbsp;</mo><mo stretchy="false">(</mo><mi>kg</mi><mo stretchy="false">)</mo>' ],
@@ -194,6 +196,8 @@ const roundTrips = [
 	[ 'WIRIS line under', '<munder><mi>x</mi><mo>_</mo></munder>' ],
 	[ 'WIRIS hat', '<mover><mi>x</mi><mo>^</mo></mover>' ],
 	[ 'WIRIS tilde', '<mover><mi>x</mi><mo>~</mo></mover>' ],
+	[ 'WIRIS percent in a fraction', '<mfrac><mrow><mn>40</mn><mo>%</mo></mrow><mrow><mn>20</mn><mo>%</mo></mrow></mfrac><mo>=</mo><mn>2</mn>' ],
+	[ 'WIRIS percent in words', '<mo>=</mo><mfrac><mtext>%&nbsp;Change&nbsp;in&nbsp;Price</mtext><mn>2</mn></mfrac>' ],
 	[ 'equilibrium constant in a chemistry formula', '<msub><mi mathvariant="normal">K</mi><mi mathvariant="normal">c</mi></msub>', ' class="wrs_chemistry"' ],
 	[ 'isotope with a charge', '<mmultiscripts><mi mathvariant="normal">U</mi><none/><mrow><mn>2</mn><mo>+</mo></mrow><mprescripts/><mn>92</mn><mn>238</mn></mmultiscripts>', ' class="wrs_chemistry"' ]
 ];
@@ -227,6 +231,7 @@ test( 'saving: what the phone app draws', () => {
 	assert.equal( phone( '\\begin{array}{l}x=1\\\\y=2\\end{array}' ), '\\begin{matrix}x=1 &  \\\\y=2 & \\end{matrix}', 'two lines' );
 	assert.equal( phone( '\\boxed{x=4}' ), 'x=4', 'the answer shows, without the box' );
 	assert.equal( phone( '\\hat{x}+\\underline{y}' ), 'x^{\u02c6}+y_{\u00af}' );
+	assert.equal( phone( '\\frac{40\\%}{20\\%}=2' ), '\\frac{40}{20}=2', 'the rest of the formula shows, without the %' );
 } );
 
 for ( const [ name, inner, attributes ] of roundTrips ) {
