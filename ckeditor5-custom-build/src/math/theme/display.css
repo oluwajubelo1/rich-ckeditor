@@ -110,3 +110,9 @@
 	background-size: calc( 100% - 0.2em ) 0.7em;
 	background-repeat: no-repeat;
 }
+
+/* Chrome puts the top line of a root right on a power under it; WIRIS left a gap. */
+.c54-math__rendering msqrt :is(msup, msubsup, mmultiscripts),
+.c54-math__rendering mroot > :first-child :is(msup, msubsup, mmultiscripts) {
+	margin-top: 0.15em;
+}
