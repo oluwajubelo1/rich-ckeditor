@@ -115,7 +115,7 @@ test( 'the root keeps display attributes and drops the rest', () => {
 } );
 
 test( 'text in a token is kept as written, spaces included', () => {
-	assert.equal( shown( '<mo>&nbsp;</mo><mtext>a  b</mtext>' ), math( '<mo>&nbsp;</mo><mtext>a  b</mtext>' ) );
+	assert.equal( shown( '<mo>&nbsp;</mo><mtext>a  b</mtext>' ), math( '<mo lspace="0" rspace="0">&nbsp;</mo><mtext>a  b</mtext>' ) );
 } );
 
 test( 'the limits of a sum stay above and below it, unless the formula says otherwise', () => {
@@ -178,4 +178,36 @@ test( 'conditions above and below an arrow, and below only, keep their places', 
 	assert.deepEqual( [ below.over, below.arrow, below.under ], [
 		'<mphantom><mstyle scriptlevel="+1"><mi>heat</mi></mstyle></mphantom>', 'c54-math__arrow c54-math__arrow_left', '<mstyle scriptlevel="+1"><mi>heat</mi></mstyle>'
 	] );
+} );
+
+test( 'a blank operator WIRIS used as a space gets no operator spacing around it', () => {
+	assert.equal(
+		shown( '<mi>x</mi><mo>&nbsp;</mo><mo>=</mo><mo lspace="1em">&nbsp;</mo><mn>1</mn>' ),
+		math( '<mi>x</mi><mo lspace="0" rspace="0">&nbsp;</mo><mo>=</mo><mo lspace="1em" rspace="0">&nbsp;</mo><mn>1</mn>' )
+	);
+} );
+
+test( 'each pair of bars or brackets gets a row of its own, so Chrome stretches it to its own content only', () => {
+	assert.equal(
+		shown( '<mo>|</mo><mi>A</mi><mo>|</mo><mo>=</mo><mn>2</mn><mo>(</mo><mo>-</mo><mn>1</mn><mo>)</mo>' ),
+		math( '<mrow><mo>|</mo><mi>A</mi><mo>|</mo></mrow><mo>=</mo><mn>2</mn><mrow><mo>(</mo><mo>-</mo><mn>1</mn><mo>)</mo></mrow>' )
+	);
+	assert.equal(
+		shown( '<mo>|</mo><mo>|</mo><mi>v</mi><mo>|</mo><mo>|</mo>' ),
+		math( '<mrow><mo>|</mo><mrow><mo>|</mo><mi>v</mi><mo>|</mo></mrow><mo>|</mo></mrow>' )
+	);
+} );
+
+test( 'a lone bar or bracket stays as it is, and brackets around a lone bar still pair', () => {
+	assert.equal(
+		shown( '<mi>P</mi><mo>(</mo><mi>A</mi><mo>|</mo><mi>B</mi><mo>)</mo><mo>+</mo><mo>|</mo><mi>x</mi><mo>]</mo>' ),
+		math( '<mi>P</mi><mrow><mo>(</mo><mi>A</mi><mo>|</mo><mi>B</mi><mo>)</mo></mrow><mo>+</mo><mo>|</mo><mi>x</mi><mo>]</mo>' )
+	);
+} );
+
+test( 'the base of a root sits in a row, so the root clears a power in it', () => {
+	assert.equal(
+		shown( '<mroot><msup><mi>x</mi><mn>3</mn></msup><mn>3</mn></mroot>' ),
+		math( '<mroot><mrow><msup><mi>x</mi><mn>3</mn></msup></mrow><mn>3</mn></mroot>' )
+	);
 } );

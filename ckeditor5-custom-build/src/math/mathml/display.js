@@ -93,6 +93,11 @@ const SPACING_ACCENTS = {
 	'\u0308': '\u00A8', '\u0301': '\u00B4', '\u0300': '\u0060', '\u030C': '\u02C7', '\u0306': '\u02D8', '\u030A': '\u02DA'
 };
 
+// Chrome stretches a bracket or a bar to the height of its whole row, so (−1) beside a determinant grew as tall as it,
+// and in |A| = |…| only the first bar did. Each pair of brackets or bars gets a row of its own, as WIRIS drew them.
+const BARS = new Set( [ '|', '\u2016', '\u2223', '\u2225' ] );
+const CLOSING = { '(': ')', '[': ']', '{': '}', '\u27E8': '\u27E9', '\u2308': '\u2309', '\u230A': '\u230B' };
+
 const TABLE_LINE = /^(solid|dashed)$/;
 const ALIGNMENT = /^(left|center|right)$/;
 
@@ -206,6 +211,15 @@ function build( node, target ) {
 		drawTableLines( node, element );
 	}
 
+	// The top line of a root clears a power under it only when the power sits in a row (see display.css).
+	if ( name === 'mroot' && element.firstElementChild ) {
+		const base = element.firstElementChild;
+		const row = target.createElementNS( MATHML, 'mrow' );
+
+		base.replaceWith( row );
+		row.append( base );
+	}
+
 	// WIRIS draws the limits of a sum or an integral above and below it, also inside a line of text.
 	if ( ( name === 'munder' || name === 'mover' || name === 'munderover' ) && isOperator( element.firstElementChild ) &&
 		!element.firstElementChild.hasAttribute( 'movablelimits' ) ) {
@@ -295,7 +309,7 @@ const withoutMarks = children => children.filter( child => typeof child !== 'sym
 // A row holding WIRIS line breaks becomes a left-aligned table with one line per row.
 function linesOf( children, target ) {
 	if ( !children.includes( LINE_BREAK ) ) {
-		return withoutMarks( children );
+		return pairFences( withoutMarks( children ), target );
 	}
 
 	const lines = [ [] ];
@@ -308,9 +322,36 @@ function linesOf( children, target ) {
 		}
 	}
 
-	const rows = lines.map( line => create( target, 'mtr', {}, [ create( target, 'mtd', {}, line ) ] ) );
+	const rows = lines.map( line => create( target, 'mtr', {}, [ create( target, 'mtd', {}, pairFences( line, target ) ) ] ) );
 
 	return [ create( target, 'mtable', { class: 'c54-math__lines' }, rows ) ];
+}
+
+function pairFences( children, target ) {
+	const result = [];
+	const open = [];
+
+	for ( const child of children ) {
+		const text = isOperator( child ) ? textOf( child ) : '';
+		const bar = BARS.has( text );
+		const opener = bar ? -1 : open.findLastIndex( entry => !entry.bar && CLOSING[ entry.text ] === text );
+		const pair = bar ? open.at( -1 ) : open[ opener ];
+
+		if ( pair && ( bar ? pair.bar && pair.text === text && result.length > pair.at + 1 : true ) ) {
+			open.length = bar ? open.length - 1 : opener;
+			result.push( create( target, 'mrow', {}, [ ...result.splice( pair.at ), child ] ) );
+
+			continue;
+		}
+
+		if ( bar || CLOSING[ text ] ) {
+			open.push( { at: result.length, text, bar } );
+		}
+
+		result.push( child );
+	}
+
+	return result;
 }
 
 function fenced( source, children, target ) {
@@ -377,6 +418,15 @@ function token( source, children, target ) {
 	const accent = source.localName === 'mo' && SPACING_ACCENTS[ text.trim() ];
 
 	copyAttributes( source, element );
+
+	// WIRIS spaced formulas with blank operators and drew each as a plain space; Chrome would add operator spacing.
+	if ( source.localName === 'mo' && text && !text.trim() ) {
+		for ( const side of [ 'lspace', 'rspace' ] ) {
+			if ( !element.hasAttribute( side ) ) {
+				element.setAttribute( side, '0' );
+			}
+		}
+	}
 
 	if ( accent ) {
 		element.append( accent );

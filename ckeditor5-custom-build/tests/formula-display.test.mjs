@@ -156,3 +156,27 @@ test( 'the limits of a sum sit above and below it, as WIRIS drew them', async ()
 
 	assert.deepEqual( limits, { below: true, above: true } );
 } );
+
+test( 'both bars of |A| beside a determinant are as tall as A, and the determinant\'s bars match each other', async () => {
+	const determinant = '<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable>';
+	const html = `<p><math ${ NS }><mo>|</mo><mi>A</mi><mo>|</mo><mo>=</mo><mfenced open="|" close="|">${ determinant }</mfenced></math></p>`;
+	const [ a1, a2, d1, d2 ] = await show( html, rendering => [ ...rendering.querySelectorAll( 'mo' ) ]
+		.filter( mo => mo.textContent === '|' )
+		.map( mo => Math.round( mo.getBoundingClientRect().height ) ) );
+
+	assert.equal( a1, a2 );
+	assert.equal( d1, d2 );
+	assert.ok( d1 > a1 * 1.5, `determinant bars ${ d1 }px, |A| bars ${ a1 }px` );
+} );
+
+test( 'a power under a root leaves a gap below the root\'s top line', async () => {
+	const html = `<p><math ${ NS }><msqrt><msup><mi>x</mi><mn>2</mn></msup></msqrt></math></p>`;
+	const gap = await show( html, rendering => {
+		const sqrt = rendering.querySelector( 'msqrt' );
+
+		return ( sqrt.firstElementChild.getBoundingClientRect().top - sqrt.getBoundingClientRect().top ) /
+			parseFloat( getComputedStyle( sqrt ).fontSize );
+	} );
+
+	assert.ok( gap > 0.3, `the power starts ${ gap.toFixed( 2 ) }em below the top of the root` );
+} );
