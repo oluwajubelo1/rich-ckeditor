@@ -5,7 +5,9 @@ import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { mathmlToLatex } from '../src/math/mathml/to-latex.js';
 import { normaliseMathml } from '../src/math/mathml/normalise.js';
 import { document, parseMath } from './support/dom.mjs';
-import { tagsThePhoneSkips } from './support/phone.mjs';
+import temml from 'temml';
+
+import { phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
 const NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 const parseHtml = html => {
@@ -17,28 +19,33 @@ const parseHtml = html => {
 };
 const save = ( latex, options = {} ) => latexToMathml( latex, { parseHtml, ...options } );
 const wiris = ( inner, attributes = '' ) => `<math ${ NS }${ attributes }>${ inner }</math>`;
+const round = inner => `<mfenced open="" close=""><mrow><mstyle><mo>(</mo></mstyle>${ inner }<mstyle><mo>)</mo></mstyle></mrow></mfenced>`;
 
-// Each saved shape is what WIRIS itself saved for the same formula.
+// Each saved shape is what WIRIS itself saved for the same formula, except the few written for the phone app
+// (forPhones in normalise.js): growing round brackets, isotopes, lines, boxes and the mark after a function name.
 const cases = [
 	[ 'spaces typed between terms', 'x\\ =\\ 2', '<mi>x</mi><mo>&nbsp;</mo><mo>=</mo><mo>&nbsp;</mo><mn>2</mn>' ],
 	[ 'fraction', '\\frac{a+b}{2}', '<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></mfrac>' ],
 	[ 'minus sign is a plain hyphen', 'x-y', '<mi>x</mi><mo>-</mo><mi>y</mi>' ],
-	[ 'function names lose the invisible apply-function', '\\sin x+2\\cos\\theta',
-		'<mi>sin</mi><mi>x</mi><mo>+</mo><mn>2</mn><mi>cos</mi><mi>θ</mi>' ],
+	[ 'function names keep the invisible apply-function, so the phone does not read sin x as \\sinx', '\\sin x+2\\cos\\theta',
+		'<mi>sin</mi><mo>\u2061</mo><mi>x</mi><mo>+</mo><mn>2</mn><mi>cos</mi><mo>\u2061</mo><mi>θ</mi>' ],
 	[ 'limit', '\\lim\\limits_{x\\rightarrow0}', '<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>' ],
 	[ 'growing brackets', '\\left(27\\right)^{\\frac{1}{3}}',
-		'<msup><mrow><mo>(</mo><mn>27</mn><mo>)</mo></mrow><mfrac><mn>1</mn><mn>3</mn></mfrac></msup>' ],
+		`<msup>${ round( '<mn>27</mn>' ) }<mfrac><mn>1</mn><mn>3</mn></mfrac></msup>` ],
 	[ 'keyboard brackets do not grow', '(x)', '<mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo>' ],
 	[ 'chemistry words stay whole', '2\\mathrm{SO}_{2}', '<mn>2</mn><msub><mi>SO</mi><mn>2</mn></msub>' ],
 	[ 'upright single letter', '\\mathrm{O}_{2}', '<msub><mi mathvariant="normal">O</mi><mn>2</mn></msub>' ],
-	[ 'isotope', '{}_{15}^{31}\\mathrm{P}', '<mmultiscripts><mi mathvariant="normal">P</mi><mprescripts/><mn>15</mn><mn>31</mn></mmultiscripts>' ],
+	[ 'isotope with two-digit numbers', '{}_{15}^{31}\\mathrm{P}',
+		'<mo>\u2062</mo><msubsup><mrow></mrow><mn>15</mn><mn>31</mn></msubsup><mi mathvariant="normal">P</mi>' ],
+	[ 'isotope with one-digit numbers', '{}_{2}^{4}\\mathrm{He}', '<mmultiscripts><mi>He</mi><mprescripts/><mn>2</mn><mn>4</mn></mmultiscripts>' ],
 	[ 'combinations', '{}^{n}C_{r}', '<mmultiscripts><mi>C</mi><mi>r</mi><none/><mprescripts/><none/><mi>n</mi></mmultiscripts>' ],
 	[ 'reaction condition under the arrow', '\\xrightarrow[\\mathrm{heat}]{}', '<munder><mo>→</mo><mi>heat</mi></munder>' ],
 	[ 'reaction conditions under and over', '\\xrightleftharpoons[\\mathrm{Fe}]{450\\degree}',
 		'<munderover><mo>⇌</mo><mi>Fe</mi><mrow><mn>450</mn><mo>°</mo></mrow></munderover>' ],
 	[ 'x bar', '\\bar{x}', '<mover><mi>x</mi><mo>¯</mo></mover>' ],
 	[ 'line segment', '\\overline{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>¯</mo></mover>' ],
-	[ 'hat', '\\hat{x}', '<mover><mi>x</mi><mo>^</mo></mover>' ],
+	[ 'hat, with the circumflex the phone can read', '\\hat{x}', '<mover><mi>x</mi><mo>\u02c6</mo></mover>' ],
+	[ 'line under, with the macron the phone can read', '\\underline{x}', '<munder><mi>x</mi><mo>\u00af</mo></munder>' ],
 	[ 'arc', '\\overgroup{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>⏜</mo></mover>' ],
 	[ 'anything over anything', '\\overset{a}{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mi>a</mi></mover>' ],
 	[ 'degree, percent and hash are operators', '90\\degree+5\\%\\#', '<mn>90</mn><mo>°</mo><mo>+</mo><mn>5</mn><mo>%</mo><mo>#</mo>' ],
@@ -46,15 +53,23 @@ const cases = [
 	[ 'text becomes the tokens WIRIS wrote for words', '\\text{Total (kg)}',
 		'<mi>Total</mi><mo>&nbsp;</mo><mo stretchy="false">(</mo><mi>kg</mi><mo stretchy="false">)</mo>' ],
 	[ 'line breaks', '\\begin{array}{l}x=1\\\\y=2\\end{array}',
-		'<mi>x</mi><mo>=</mo><mn>1</mn><mspace linebreak="newline"/><mi>y</mi><mo>=</mo><mn>2</mn>' ],
+		'<mtable columnalign="left"><mtr><mtd><mi>x</mi><mo>=</mo><mn>1</mn></mtd></mtr><mtr><mtd><mi>y</mi><mo>=</mo><mn>2</mn></mtd></mtr></mtable>' ],
+	[ 'empty lines at either end are dropped', '\\begin{array}{l}\\\\x=1\\\\\\end{array}', '<mi>x</mi><mo>=</mo><mn>1</mn>' ],
+	[ 'cases', 'f(x)=\\left\\{\\begin{array}{l}x,\\ x>0\\\\-x,\\ x\\le0\\end{array}\\right.',
+		'<mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mo>{</mo><mtable columnalign="left">' +
+		'<mtr><mtd><mi>x</mi><mo>,</mo><mo>&nbsp;</mo><mi>x</mi><mo>&gt;</mo><mn>0</mn></mtd></mtr>' +
+		'<mtr><mtd><mo>-</mo><mi>x</mi><mo>,</mo><mo>&nbsp;</mo><mi>x</mi><mo>≤</mo><mn>0</mn></mtd></mtr></mtable>' ],
 	[ 'matrix', '\\left(\\begin{matrix}1&2\\\\3&4\\end{matrix}\\right)',
-		'<mo>(</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable><mo>)</mo>' ],
+		round( '<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable>' ) ],
+	[ 'determinant bars stay bars', '\\left|\\begin{matrix}1&2\\\\3&4\\end{matrix}\\right|',
+		'<mo>|</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable><mo>|</mo>' ],
 	[ 'growing brackets keep their row when something follows', '\\left(x\\right)+1',
-		'<mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow><mo>+</mo><mn>1</mn>' ],
+		`${ round( '<mi>x</mi>' ) }<mo>+</mo><mn>1</mn>` ],
 	[ 'table with lines', '\\begin{array}{c|c}a&b\\\\\\hline c&d\\end{array}',
 		'<mtable columnlines="solid" rowlines="solid"><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable>' ],
 	[ 'slanted fraction', '\\nicefrac{1}{2}', '<mfrac bevelled="true"><mn>1</mn><mn>2</mn></mfrac>' ],
-	[ 'boxed', '\\boxed{x}', '<menclose notation="box"><mi>x</mi></menclose>' ],
+	[ 'boxed', '\\boxed{x}', '<mrow style="border:1px solid;padding:0.1em 0.2em"><mi>x</mi></mrow>' ],
+	[ 'boxed inside a formula', 'y+\\boxed{x=4}', '<mi>y</mi><mo>+</mo><mrow style="border:1px solid;padding:0.1em 0.2em"><mi>x</mi><mo>=</mo><mn>4</mn></mrow>' ],
 	[ 'struck through', '\\enclose{horizontalstrike}{x}', '<menclose notation="horizontalstrike"><mi>x</mi></menclose>' ],
 	[ 'cancelled', '\\cancel{x}', '<menclose notation="updiagonalstrike"><mi>x</mi></menclose>' ],
 	[ 'nested fractions lose the display style the phone app cannot draw', '\\frac{\\displaystyle\\frac{1}{2}}{3}',
@@ -94,7 +109,7 @@ test( 'saving: letters typed in a chemistry formula stay upright and join up, as
 
 test( 'saving: a marked italic letter stays italic in a chemistry formula, and maths letters stay italic', () => {
 	assert.equal( save( '\\mathit{x}+\\mathit{sin}y', { chemistry: true } ),
-		wiris( '<mi>x</mi><mo>+</mo><mi mathvariant="italic">sin</mi><mi mathvariant="normal">y</mi>', ' class="wrs_chemistry"' ) );
+		wiris( '<mi>x</mi><mo>+</mo><mi mathvariant="italic">sin</mi><mo>\u2061</mo><mi mathvariant="normal">y</mi>', ' class="wrs_chemistry"' ) );
 	assert.equal( save( 'H_2O' ), wiris( '<msub><mi>H</mi><mn>2</mn></msub><mi>O</mi>' ) );
 } );
 
@@ -152,8 +167,49 @@ const roundTrips = [
 	[ 'bold d of dy', '<mfrac><mstyle mathvariant="bold"><mo>d</mo><mi>y</mi></mstyle><mrow><mo>d</mo><mi>x</mi></mrow></mfrac>' ],
 	[ 'ChemType equation', '<mn>2</mn><msub><mi>SO</mi><mn>2</mn></msub><mo>+</mo><msub><mi mathvariant="normal">O</mi><mn>2</mn></msub><mo>⇌</mo><mn>2</mn><msub><mi>SO</mi><mn>3</mn></msub>', ' class="wrs_chemistry"' ],
 	[ 'italic letters in a chemistry formula', '<mfrac><mi>PV</mi><mi mathvariant="normal">T</mi></mfrac><mo>=</mo><mi>K</mi>', ' class="wrs_chemistry"' ],
-	[ 'italic word in a chemistry formula', '<msub><mi>I</mi><mi mathvariant="italic">TOTAL</mi></msub><mo>+</mo><mi mathvariant="italic">sin</mi><mi>θ</mi>', ' class="wrs_chemistry"' ]
+	[ 'italic word in a chemistry formula', '<msub><mi>I</mi><mi mathvariant="italic">TOTAL</mi></msub><mo>+</mo><mi mathvariant="italic">sin</mi><mi>θ</mi>', ' class="wrs_chemistry"' ],
+	[ 'WIRIS matrix in round brackets', '<mfenced><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable></mfenced>' ],
+	[ 'WIRIS determinant', '<mfenced open="|" close="|"><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable></mfenced>' ],
+	[ 'WIRIS cases', '<mi>f</mi><mo>=</mo><mfenced open="{" close=""><mtable columnalign="left"><mtr><mtd><mi>x</mi></mtd></mtr><mtr><mtd><mo>-</mo><mi>x</mi></mtd></mtr></mtable></mfenced>' ],
+	[ 'power on growing brackets', '<msup><mfenced><mfrac><mn>1</mn><mn>2</mn></mfrac></mfenced><mn>8</mn></msup>' ],
+	[ 'boxed answer', '<menclose notation="box"><mi>x</mi><mo>=</mo><mn>4</mn></menclose>' ],
+	[ 'sine with the apply-function mark', '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>' ],
+	[ 'isotope after a subscript', '<msub><mi mathvariant="normal">H</mi><mn>2</mn></msub><mmultiscripts><mi>Cl</mi><mprescripts/><mn>17</mn><mn>35</mn></mmultiscripts>', ' class="wrs_chemistry"' ],
+	[ 'WIRIS line break at the end', '<mi>x</mi><mo>=</mo><mn>1</mn><mspace linebreak="newline"/><mi>y</mi><mspace linebreak="newline"/>' ],
+	[ 'WIRIS line under', '<munder><mi>x</mi><mo>_</mo></munder>' ],
+	[ 'WIRIS hat', '<mover><mi>x</mi><mo>^</mo></mover>' ],
+	[ 'isotope with a charge', '<mmultiscripts><mi mathvariant="normal">U</mi><none/><mrow><mn>2</mn><mo>+</mo></mrow><mprescripts/><mn>92</mn><mn>238</mn></mmultiscripts>', ' class="wrs_chemistry"' ]
 ];
+
+// If the phone's LaTeX doesn't parse, the app draws every formula of the note in this one's place.
+const phoneReads = ( mathml, name = '' ) => assert.doesNotThrow( () => temml.renderToString( phoneLatex( mathml ), { throwOnError: true } ),
+	`${ name }\n${ mathml }\n${ phoneLatex( mathml ) }` );
+
+// The phone can't read #, $ or & in any form (its LaTeX would need \\#); WIRIS formulas have the same gap.
+const PHONE_CANNOT_READ = new Set( [ 'degree, percent and hash are operators' ] );
+
+test( 'saving: the phone app can read every saved formula', () => {
+	for ( const [ name, latex ] of cases.filter( ( [ name ] ) => !PHONE_CANNOT_READ.has( name ) ) ) {
+		phoneReads( save( latex ), name );
+	}
+
+	for ( const [ , inner, attributes ] of roundTrips ) {
+		const { latex, chemistry } = mathmlToLatex( parseMath( wiris( inner, attributes ) ) );
+
+		phoneReads( save( latex, { chemistry } ) );
+	}
+} );
+
+test( 'saving: what the phone app draws', () => {
+	const phone = latex => phoneLatex( save( latex ) );
+
+	assert.equal( phone( '\\left(\\frac{1}{2}\\right)^{8}' ), '\\left(\\frac{1}{2}\\right)^{8}', 'round brackets grow' );
+	assert.equal( phone( '\\sin x' ), '\\sin\u2061x' );
+	assert.equal( phone( '{}_{17}^{35}\\mathrm{Cl}' ), '\u2062_{17}^{35}Cl', 'both digits low, both high' );
+	assert.equal( phone( '\\begin{array}{l}x=1\\\\y=2\\end{array}' ), '\\begin{matrix}x=1 &  \\\\y=2 & \\end{matrix}', 'two lines' );
+	assert.equal( phone( '\\boxed{x=4}' ), 'x=4', 'the answer shows, without the box' );
+	assert.equal( phone( '\\hat{x}+\\underline{y}' ), 'x^{\u02c6}+y_{\u00af}' );
+} );
 
 for ( const [ name, inner, attributes ] of roundTrips ) {
 	test( `open and save draws the same: ${ name }`, () => {

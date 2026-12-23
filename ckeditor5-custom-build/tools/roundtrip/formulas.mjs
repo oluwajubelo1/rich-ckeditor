@@ -12,10 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { JSDOM } from 'jsdom';
+import temml from 'temml';
 
 import { mathmlToLatex } from '../../src/math/mathml/to-latex.js';
 import { latexToMathml } from '../../src/math/mathml/from-latex.js';
 import { normaliseMathml } from '../../src/math/mathml/normalise.js';
+import { phoneLatex, withoutPhoneOnlyBrackets } from '../../tests/support/phone.mjs';
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const { values: args } = parseArgs( {
@@ -115,7 +117,7 @@ const started = Date.now();
 const { fields, formulas } = await readFormulas( args.input );
 const limit = args.limit ? Number( args.limit ) : Infinity;
 const examples = Number( args.examples );
-const totals = { formulas: 0, occurrences: 0, same: 0, sameOccurrences: 0, unstable: 0, errors: 0, lossy: 0 };
+const totals = { formulas: 0, occurrences: 0, same: 0, sameOccurrences: 0, unstable: 0, errors: 0, lossy: 0, phoneUnread: 0, phoneUnreadBefore: 0 };
 const differences = new Map();
 const errors = new Map();
 const lossy = new Map();
@@ -161,7 +163,26 @@ for ( const [ markup, entry ] of formulas ) {
 
 	const after = normaliseMathml( parseInto( savedHolder, saved ), { canonical: true } );
 
-	for ( const [ , tag ] of saved.matchAll( /<([a-z]+)[\s/>]/g ) ) {
+	// The phone app shows every formula of the note in place of one whose LaTeX it can't read.
+	const phoneReads = mathml => {
+		try {
+			temml.renderToString( phoneLatex( mathml ), { throwOnError: true } );
+
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
+	if ( !phoneReads( markup ) ) {
+		totals.phoneUnreadBefore++;
+	}
+
+	if ( !phoneReads( saved ) ) {
+		totals.phoneUnread++;
+	}
+
+	for ( const [ , tag ] of withoutPhoneOnlyBrackets( saved ).matchAll( /<([a-z]+)[\s/>]/g ) ) {
 		if ( !PHONE_TAGS.has( tag ) ) {
 			addTo( phoneGaps, tag, { ...entry, example: { where: entry.where, latex: imported.latex } }, examples );
 		}
@@ -218,6 +239,7 @@ fs.writeFileSync( reportFile, JSON.stringify( report, null, '\t' ) );
 console.log( `${ fields } fields, ${ formulas.size } different formulas; checked ${ totals.formulas } (${ totals.occurrences } uses) in ${ report.seconds }s` );
 console.log( `same after open and save: ${ totals.same } (${ percent( totals.same, totals.formulas ) }), by uses ${ percent( totals.sameOccurrences, totals.occurrences ) }` );
 console.log( `could not save: ${ totals.errors }; changes again on a second save: ${ totals.unstable }; importer named a loss: ${ totals.lossy }` );
+console.log( `phone app can't read: ${ totals.phoneUnreadBefore } as stored, ${ totals.phoneUnread } after open and save` );
 console.log( `report: ${ path.relative( process.cwd(), reportFile ) }` );
 
 for ( const [ title, list, kinds ] of [ [ 'differences', report.differences, differences.size ], [ 'errors', report.errors, errors.size ],

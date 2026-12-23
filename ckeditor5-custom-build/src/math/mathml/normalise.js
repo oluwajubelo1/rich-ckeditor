@@ -32,12 +32,15 @@ const GREEK_CAPITAL = /^[\u0391-\u03a9]$/;
 const AUTO_ITALIC = /^[A-Za-z\u0131\u0237\u0391-\u03a9\u03b1-\u03c9\u03d1\u03d5\u03d6\u03f0\u03f1\u03f4\u03f5\u2202\u2207]$/;
 const LATIN_LETTER = /^[A-Za-z]$/;
 const ITALIC_MARK = 'c54-italic';
+const PHONE_ROWS = new Set( [ 'math', 'mrow', 'mtd', 'msqrt', 'menclose', 'mphantom', 'mstyle' ] );
+const BOX_STYLE = 'border:1px solid;padding:0.1em 0.2em';
+const PHONE_ACCENTS = { mover: { '^': '\u02c6' }, munder: { _: '\u00af' } };
 const TEXT_PIECES = /[\s\u00a0]|[\p{L}\p{M}]+|\p{N}+(?:[.,]\p{N}+)*|[\s\S]/gu;
 
 /**
- * Rewrites MathML into the shape WIRIS saved and every Class54 app can draw: no mstyle, mpadded, mtext or
- * semantics (the phone app drops those with their content), plain characters instead of maths-alphabet ones,
- * and only the attributes that change how a formula looks.
+ * Rewrites MathML into the shape WIRIS saved and every Class54 app can draw: no mpadded, mtext or semantics (the
+ * phone app drops those with their content), plain characters instead of maths-alphabet ones, and only the
+ * attributes that change how a formula looks. A few shapes are written for the phone app (see forPhones).
  *
  * With `canonical` it also flattens rows and folds a few equivalent forms together, so two formulas that draw
  * the same compare equal as strings.
@@ -55,7 +58,11 @@ export function normaliseMathml( mathElement, { chemistry, display, canonical = 
 	const tree = uprightLetters ? uprightChemistryLetters( stripped, false ) : stripped;
 	let children = sequence( tree.children, options, {} );
 
-	if ( children.length === 1 && children[ 0 ].name === 'mrow' ) {
+	if ( !canonical ) {
+		children = phoneRow( children.map( forPhones ) );
+	}
+
+	if ( children.length === 1 && children[ 0 ].name === 'mrow' && !Object.keys( children[ 0 ].attrs ).length ) {
 		children = children[ 0 ].children;
 	}
 
@@ -688,7 +695,10 @@ function underOver( name, [ base, ...scripts ], options ) {
 		.map( ( slot, index ) => [ slot, scripts[ index ] ] )
 		.filter( ( [ , script ] ) => !isNone( script ) && !( options.canonical && script.name === 'mo' && SPACE_ONLY.test( script.text ) ) )
 		.map( ( [ slot, script ] ) => [ slot, script.name === 'mo' && ACCENT_SHAPES[ script.text ] ?
-			token( 'mo', ACCENT_SHAPES[ script.text ], script.attrs ) : script ] );
+			token( 'mo', ACCENT_SHAPES[ script.text ], script.attrs ) : script ] )
+		// A line under is saved with the macron for the phone app (PHONE_ACCENTS); WIRIS wrote a low line.
+		.map( ( [ slot, script ] ) => [ slot, options.canonical && slot === 'munder' && script.name === 'mo' && script.text === '\u00af' ?
+			token( 'mo', '_', script.attrs ) : script ] );
 
 	if ( !present.length ) {
 		return base;
@@ -837,12 +847,22 @@ function table( node, options, inherited ) {
 	const aligns = Array.from( { length: columns }, ( unused, column ) =>
 		firstRow[ column ] ? cellAlign( firstRow[ column ], tableAligns, column ) : 'center' );
 
-	// A one-column, left-aligned table is how LaTeX writes the line breaks WIRIS saved as <mspace linebreak>.
-	if ( columns === 1 && aligns[ 0 ] === 'left' ) {
+	// A one-column, left-aligned table is how LaTeX writes the line breaks WIRIS saved as <mspace linebreak>. Saved,
+	// it stays a table: the phone app, the Windows app and Pass.ng draw its rows apart but join lines split by <mspace>.
+	if ( options.canonical && columns === 1 && aligns[ 0 ] === 'left' ) {
 		return rows.flatMap( ( [ cell ], index ) => [
 			...( index ? [ element( 'mspace', { linebreak: 'newline' } ) ] : [] ),
 			...( cell ? sequence( cell.children, options, inherited ) : [] )
 		] );
+	}
+
+	// Empty lines at either end are dropped, as they were from <mspace> lines; LaTeX drops a last empty row itself.
+	if ( columns === 1 && aligns[ 0 ] === 'left' ) {
+		const lines = rows.map( ( [ cell ] ) => cell ? sequence( cell.children, options, inherited ) : [] );
+		const kept = lines.slice( lines.findIndex( line => line.length ), lines.findLastIndex( line => line.length ) + 1 );
+
+		return kept.length > 1 ? [ element( 'mtable', { columnalign: 'left' }, kept.map( line => element( 'mtr', {}, [ element( 'mtd', {}, line ) ] ) ) ) ] :
+			kept[ 0 ] || [];
 	}
 
 	const declaredColumnLines = ( node.attrs.columnlines || '' ).split( /\s+/ ).filter( Boolean );
@@ -867,6 +887,98 @@ function table( node, options, inherited ) {
 
 	return [ element( 'mtable', attrs, rows.map( cells => element( 'mtr', {}, cells.map( cell =>
 		element( 'mtd', {}, sequence( cell.children, options, inherited ) ) ) ) ) ) ];
+}
+
+// The phone app turns MathML into LaTeX with a small converter (flutter_html_math 3) and draws that. It drops any
+// element it doesn't know together with its content, never grows an <mo> bracket, ignores attributes, and writes
+// scripts without braces. The shapes below draw right there and look the same in browsers and in the admin.
+function forPhones( node ) {
+	if ( !node.children ) {
+		return node;
+	}
+
+	const children = PHONE_ROWS.has( node.name ) ? phoneRow( node.children.map( forPhones ) ) :
+		node.children.map( child => {
+			const nodes = phoneRow( [ forPhones( child ) ] );
+
+			return nodes.length === 1 ? nodes[ 0 ] : element( 'mrow', {}, nodes );
+		} );
+
+	if ( node.name === 'mrow' && isFenced( { ...node, children } ) && children[ 0 ].text === '(' &&
+		children[ children.length - 1 ].text === ')' ) {
+		return growingRoundBrackets( children );
+	}
+
+	// <menclose> is dropped with what it holds; a row with a border keeps the answer.
+	if ( node.name === 'menclose' && node.attrs.notation === 'box' ) {
+		return element( 'mrow', { style: BOX_STYLE }, children );
+	}
+
+	// The phone writes an accent as a script, and x^{^} or x_{_} is LaTeX it can't read; these draw the same.
+	const accent = PHONE_ACCENTS[ node.name ] && children[ 1 ] && children[ 1 ].name === 'mo' && PHONE_ACCENTS[ node.name ][ children[ 1 ].text ];
+
+	if ( accent ) {
+		return { ...node, children: [ children[ 0 ], token( 'mo', accent, children[ 1 ].attrs ) ] };
+	}
+
+	return { ...node, children };
+}
+
+function phoneRow( nodes ) {
+	return nodes.flatMap( ( node, index ) => {
+		const shaped = node.name === 'mmultiscripts' ? isotopeForPhones( node ) : [ node ];
+		const next = nodes[ index + 1 ];
+
+		// Without it the phone writes sin x as \sinx, which LaTeX can't read; the phone then shows every formula of
+		// the note in this one's place.
+		if ( node.name === 'mi' && FUNCTION_NAMES.has( node.text ) && next && !isApplyFunction( next ) ) {
+			return [ ...shaped, token( 'mo', '\u2061' ) ];
+		}
+
+		return shaped;
+	} );
+}
+
+// The phone grows only <mfenced> brackets, always drawn round; browsers don't draw <mfenced> at all. Empty open and
+// close keep browsers, the admin and Pass.ng from adding a second pair; the phone drops the <mstyle> ones instead.
+function growingRoundBrackets( children ) {
+	const open = children[ 0 ];
+	const close = children[ children.length - 1 ];
+
+	return element( 'mfenced', { open: '', close: '' }, [ element( 'mrow', {}, [
+		element( 'mstyle', {}, [ open ] ), ...children.slice( 1, -1 ), element( 'mstyle', {}, [ close ] )
+	] ) ] );
+}
+
+// The phone writes 17 before Cl as _17, which puts only the 1 low. Scripts on an empty base get braces. The invisible
+// times stops them landing on whatever comes before, which fails when that has scripts of its own (H_2 _17).
+function isotopeForPhones( node ) {
+	const [ base, ...rest ] = node.children;
+	const split = rest.findIndex( child => child.name === 'mprescripts' );
+	const post = split < 0 ? rest : rest.slice( 0, split );
+	const pre = split < 0 ? [] : rest.slice( split + 1 );
+
+	if ( !pre.length || pre.length > 2 || post.length > 2 || ![ ...pre, ...post ].some( needsBraces ) ) {
+		return [ node ];
+	}
+
+	return [ token( 'mo', '\u2062' ), withScripts( element( 'mrow' ), pre ), withScripts( base, post ) ];
+}
+
+function needsBraces( script ) {
+	return !isNone( script ) && !( 'text' in script && Array.from( script.text ).length === 1 );
+}
+
+function withScripts( base, [ sub, sup ] = [] ) {
+	if ( isNone( sub ) && isNone( sup ) ) {
+		return base;
+	}
+
+	if ( isNone( sup ) ) {
+		return element( 'msub', {}, [ base, sub ] );
+	}
+
+	return isNone( sub ) ? element( 'msup', {}, [ base, sup ] ) : element( 'msubsup', {}, [ base, sub, sup ] );
 }
 
 function escapeText( text ) {

@@ -65,11 +65,16 @@ function rootChildren( mathElement ) {
 	const children = elementChildren( mathElement );
 
 	if ( children.length === 1 && [ 'mrow', 'mstyle' ].includes( children[ 0 ].localName ) &&
-		!children[ 0 ].hasAttribute( 'mathvariant' ) ) {
+		!children[ 0 ].hasAttribute( 'mathvariant' ) && !isBox( children[ 0 ] ) ) {
 		return rootChildren( children[ 0 ] );
 	}
 
 	return layoutChildren( mathElement );
+}
+
+// How the editor saves a box (see forPhones in normalise.js).
+function isBox( node ) {
+	return node.localName === 'mrow' && /border\s*:[^;]*solid/.test( node.getAttribute( 'style' ) || '' );
 }
 
 function elementChildren( node ) {
@@ -111,7 +116,7 @@ function joinTex( parts ) {
 // Rows and styles inside a row don't change the drawing, but WIRIS often opened a bracket inside one and closed it
 // outside; flattening them first lets the brackets pair up.
 function flattenLayout( nodes ) {
-	return nodes.flatMap( node => node.nodeType === 1 && ( node.localName === 'mrow' ||
+	return nodes.flatMap( node => node.nodeType === 1 && ( node.localName === 'mrow' && !isBox( node ) ||
 		[ 'mstyle', 'mpadded' ].includes( node.localName ) && !node.hasAttribute( 'mathvariant' ) ) ?
 		flattenLayout( layoutChildren( node ) ) : [ node ] );
 }
@@ -271,8 +276,13 @@ function convertNode( node, state ) {
 
 			return tex;
 		}
-		case 'math':
 		case 'mrow':
+			if ( isBox( node ) ) {
+				return `\\boxed{${ convertSequence( layoutChildren( node ), state ) }}`;
+			}
+
+			return convertSequence( layoutChildren( node ), state );
+		case 'math':
 		case 'mpadded':
 		case 'merror':
 		case 'mtd':
@@ -741,6 +751,12 @@ function convertMultiscripts( node, state ) {
 function convertFenced( node, state ) {
 	const open = node.getAttribute( 'open' ) ?? '(';
 	const close = node.getAttribute( 'close' ) ?? ')';
+
+	// How the editor saves growing round brackets: they sit inside, the <mfenced> only draws them on phones.
+	if ( !open && !close && elementChildren( node ).length === 1 ) {
+		return convertNode( elementChildren( node )[ 0 ], state );
+	}
+
 	const separators = Array.from( ( node.getAttribute( 'separators' ) ?? ',' ).replace( /\s/g, '' ) );
 	const children = elementChildren( node );
 	const delimiter = char => {
