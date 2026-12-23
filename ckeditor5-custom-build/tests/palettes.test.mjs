@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { MATH_PALETTES, CHEMISTRY_PALETTE, MATH_SHORTCUTS, insertedLatex } from '../src/math/ui/palettes.js';
 import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { document } from './support/dom.mjs';
-import { tagsThePhoneSkips } from './support/phone.mjs';
+import temml from 'temml';
+
+import { phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
 const parseHtml = html => {
 	const holder = document.createElement( 'div' );
@@ -17,6 +19,11 @@ const save = ( latex, chemistry ) => latexToMathml( latex, { chemistry, parseHtm
 const PALETTES = [ ...MATH_PALETTES.map( palette => [ palette, false ] ), [ CHEMISTRY_PALETTE, true ] ];
 const MATRIX_COMMANDS = [ 'addRowAfter', 'addColumnAfter', 'removeRow', 'removeColumn' ];
 
+// Items whose saved formula the phone app can't read, so it draws every formula of the note in its place. WIRIS saves
+// them the same way. #, $ and & would need \\# in the phone's LaTeX; a blank is a run of _; a label on a brace is a
+// second script on the brace's script.
+const PHONE_CANNOT_READ = new Set( [ 'Hash', 'Dollar', 'Ampersand', 'Blank to fill in', 'Brace over', 'Brace under' ] );
+
 for ( const [ palette, chemistry ] of PALETTES ) {
 	test( `palette ${ palette.label }: every item saves, empty or filled in, as tags the phone app draws`, () => {
 		for ( const paletteItem of palette.items.filter( candidate => candidate.insert ) ) {
@@ -25,6 +32,16 @@ for ( const [ palette, chemistry ] of PALETTES ) {
 
 			for ( const latex of [ empty, filled ] ) {
 				assert.deepEqual( tagsThePhoneSkips( save( latex, chemistry ) ), [], `${ paletteItem.title }: ${ latex }` );
+			}
+		}
+	} );
+
+	test( `palette ${ palette.label }: the phone app can read every item, empty or filled in`, () => {
+		for ( const paletteItem of palette.items.filter( candidate => candidate.insert && !PHONE_CANNOT_READ.has( candidate.title ) ) ) {
+			for ( const latex of [ insertedLatex( paletteItem ), paletteItem.insert.replace( /#[0@?]/g, 'x' ) ] ) {
+				const tex = phoneLatex( save( latex, chemistry ) );
+
+				assert.doesNotThrow( () => temml.renderToString( tex, { throwOnError: true } ), `${ paletteItem.title }: ${ tex }` );
 			}
 		}
 	} );

@@ -254,3 +254,23 @@ test( 'a one-sided bracket with no partner, as for cases, keeps its own row', ()
 		math( '<mi>f</mi><mo>=</mo><mrow><mo fence="true" form="prefix">{</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable></mrow>' )
 	);
 } );
+
+test( 'growing round brackets saved for the phone app draw from the row inside, as before', () => {
+	const saved = '<mfenced open="" close=""><mrow><mstyle><mo>(</mo></mstyle><mfrac><mn>1</mn><mn>2</mn></mfrac><mstyle><mo>)</mo></mstyle></mrow></mfenced>';
+	const before = '<mrow><mo>(</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>)</mo></mrow>';
+
+	assert.equal( shown( saved ), shown( before ) );
+	assert.equal( shown( `<msup>${ saved }<mn>8</mn></msup>` ), shown( `<msup>${ before }<mn>8</mn></msup>` ) );
+} );
+
+test( 'a box saved for the phone app draws as the box the editor CSS draws', () => {
+	assert.equal(
+		shown( '<mi>y</mi><mo>=</mo><mrow style="border:1px solid;padding:0.1em 0.2em"><mi>x</mi><mo>=</mo><mn>4</mn></mrow>' ),
+		shown( '<mi>y</mi><mo>=</mo><menclose notation="box"><mi>x</mi><mo>=</mo><mn>4</mn></menclose>' )
+	);
+} );
+
+test( 'mstyle with settings, and mfenced with brackets, are not taken for the phone shapes', () => {
+	assert.match( shown( '<mstyle mathcolor="red"><mo>(</mo></mstyle>' ), /<mstyle mathcolor="red">/ );
+	assert.match( shown( '<mfenced open="" close="]"><mi>x</mi></mfenced>' ), /<mo fence="true" form="postfix">]<\/mo>/ );
+} );

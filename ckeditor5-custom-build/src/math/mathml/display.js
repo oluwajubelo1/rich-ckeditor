@@ -178,6 +178,22 @@ function build( node, target ) {
 
 	const children = childrenOf( node, target );
 
+	// Growing round brackets as the editor saves them for the phone app (forPhones in normalise.js): drawn from the
+	// row inside, as before.
+	if ( name === 'mfenced' && node.getAttribute( 'open' ) === '' && node.getAttribute( 'close' ) === '' &&
+		children.length === 1 && typeof children[ 0 ] === 'object' ) {
+		return children[ 0 ];
+	}
+
+	if ( name === 'mstyle' && !node.attributes.length && children.length === 1 && isOperator( children[ 0 ] ) ) {
+		return children[ 0 ];
+	}
+
+	// A box as the editor saves it: drawn like <menclose notation="box">, which the editor's CSS gives a border.
+	if ( name === 'mrow' && /border\s*:[^;]*solid/.test( node.getAttribute( 'style' ) || '' ) ) {
+		return create( target, 'menclose', { notation: 'box' }, linesOf( children, target ) );
+	}
+
 	if ( name === 'mfenced' ) {
 		return fenced( node, withoutMarks( children ), target );
 	}
