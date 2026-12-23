@@ -208,6 +208,10 @@ function build( node, target ) {
 	copyAttributes( node, element );
 	element.append( ...( ROWS.has( name ) || !kept ? linesOf( children, target ) : withoutMarks( children ) ) );
 
+	if ( name === 'mrow' && !element.attributes.length ) {
+		PLAIN_ROWS.add( element );
+	}
+
 	if ( name === 'mtable' ) {
 		drawTableLines( node, element );
 	}
@@ -332,6 +336,24 @@ function linesOf( children, target ) {
 const fenceOf = element => isOperator( element ) ? element :
 	SCRIPTED.has( element?.localName ) && isOperator( element.firstElementChild ) ? element.firstElementChild : null;
 
+// Rows that only group what is in them: a plain <mrow>, or an <mfenced> with a bracket on one side only. WIRIS split
+// some bracket pairs into two such <mfenced>, side by side or one inside the other: { … <mfenced open="" close="}">.
+const PLAIN_ROWS = new WeakSet();
+const ONE_SIDED = new WeakSet();
+const isGroup = element => PLAIN_ROWS.has( element ) || ONE_SIDED.has( element );
+const CLOSERS = new Set( Object.values( CLOSING ) );
+
+// The closing brackets an element is, or holds in its groups.
+function closersOf( element ) {
+	if ( isGroup( element ) ) {
+		return [ ...element.children ].flatMap( closersOf );
+	}
+
+	const fence = fenceOf( element );
+
+	return fence && CLOSERS.has( textOf( fence ) ) ? [ textOf( fence ) ] : [];
+}
+
 function pairFences( children, target ) {
 	const result = [];
 	const open = [];
@@ -350,10 +372,15 @@ function pairFences( children, target ) {
 
 	while ( queue.length ) {
 		const child = queue.shift();
-		const lead = child.localName === 'mrow' && !child.attributes.length ? fenceOf( child.firstElementChild ) : null;
+		const lead = isGroup( child ) ? fenceOf( child.firstElementChild ) : null;
+		const opener = ONE_SIDED.has( child ) && lead === child.firstElementChild ? CLOSING[ textOf( lead ) ] : null;
 
 		// WIRIS also put such a closing bar in a row with what follows it: <mrow><msup><mo>|</mo>…</msup><mo>+</mo></mrow>.
-		if ( lead && closed( textOf( lead ) ) >= 0 ) {
+		// A group is opened up, so its brackets join this row, when one of them closes a bracket open here, or when it
+		// opens a bracket that closes later on.
+		if ( lead && closed( textOf( lead ) ) >= 0 ||
+			isGroup( child ) && closersOf( child ).some( text => closed( text ) >= 0 ) ||
+			opener && [ ...[ ...child.children ].slice( 1 ), ...queue ].some( item => closersOf( item ).includes( opener ) ) ) {
 			queue.unshift( ...child.childNodes );
 
 			continue;
@@ -395,6 +422,10 @@ function fenced( source, children, target ) {
 	const row = create( target, 'mrow', {}, [] );
 
 	copyAttributes( source, row );
+
+	if ( !open !== !close ) {
+		ONE_SIDED.add( row );
+	}
 
 	if ( open ) {
 		row.append( create( target, 'mo', { fence: 'true', form: 'prefix' }, [ open ] ) );
