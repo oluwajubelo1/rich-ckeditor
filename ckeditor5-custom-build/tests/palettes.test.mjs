@@ -6,7 +6,7 @@ import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { document } from './support/dom.mjs';
 import temml from 'temml';
 
-import { phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
+import { partsMissing, phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
 const parseHtml = html => {
 	const holder = document.createElement( 'div' );
@@ -42,6 +42,14 @@ for ( const [ palette, chemistry ] of PALETTES ) {
 				const tex = phoneLatex( save( latex, chemistry ) );
 
 				assert.doesNotThrow( () => temml.renderToString( tex, { throwOnError: true } ), `${ paletteItem.title }: ${ tex }` );
+			}
+		}
+	} );
+
+	test( `palette ${ palette.label }: every item keeps all the parts of its scripts and fractions`, () => {
+		for ( const paletteItem of palette.items.filter( candidate => candidate.insert ) ) {
+			for ( const latex of [ insertedLatex( paletteItem ), paletteItem.insert.replace( /#[0@?]/g, 'x' ), paletteItem.insert.replace( /#[0@?]/g, 'Ab' ) ] ) {
+				assert.deepEqual( partsMissing( save( latex, chemistry ) ), [], `${ paletteItem.title }: ${ latex }` );
 			}
 		}
 	} );
