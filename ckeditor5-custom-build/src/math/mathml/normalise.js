@@ -939,6 +939,13 @@ function phoneRow( nodes ) {
 			return [ ...shaped, token( 'mo', '\u2061' ) ];
 		}
 
+		// The phone writes % as it is, and in LaTeX % starts a comment: the rest of the formula is lost and the phone
+		// shows every formula of the note in this one's place. It drops an <mstyle> with what it holds, so only the
+		// % is missing there, as a % at the end of a formula already is.
+		if ( node.text === '%' ) {
+			return [ element( 'mstyle', {}, [ node ] ) ];
+		}
+
 		return shaped;
 	} );
 }
