@@ -362,6 +362,32 @@ test( 'words typed in a math formula stay as letters, and function names turn up
 	assert.equal( await windowLatex(), '\\sin\\ x\\ using\\ 2\\sin\\ a\\ge b' );
 } );
 
+test( 'a word that starts with a function name stays a word, and a function typed against its letter stays a function', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await typeKeys( '5 seconds since the tangent, minimum limit 30 degrees' );
+
+	assert.equal( await windowLatex(), '5\\ seconds\\ since\\ the\\ tangent,\\ minimum\\ limit\\ 30\\ degrees' );
+
+	await typeLatex( '' );
+	await page.focus( `${ WINDOW } math-field` );
+	await typeKeys( 'sinx+cost+secA+logar+tank+minx+cosecx' );
+
+	assert.equal( await windowLatex(), '\\sin x+\\cos t+\\sec A+\\log ar+\\tan k+\\min x+\\cosec x' );
+} );
+
+test( 'a word WIRIS split around a function name is whole again after Update', async () => {
+	const letters = word => [ ...word ].map( letter => `<mi>${ letter }</mi>` ).join( '' );
+
+	await load( `<p><math ${ NS }>${ letters( 'dis' ) }<mi>tan</mi>${ letters( 'ce' ) }</math></p>` );
+	await doubleClick( 'math' );
+	await page.keyboard.press( 'End' );
+	await typeKeys( '=5' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await data(), `<p><math ${ NS }>${ letters( 'distance' ) }<mo>=</mo><mn>5</mn></math></p>` );
+} );
+
 test( 'the strike-through saves as a plain strike', async () => {
 	await load( '<p>A</p>' );
 	await clickButton( 'Math formula' );

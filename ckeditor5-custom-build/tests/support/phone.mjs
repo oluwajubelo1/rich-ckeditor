@@ -10,12 +10,8 @@ export const PHONE_TAGS = [
 // hold nothing, and the phone has no tag that draws a box or a strike.
 export const SAME_AS_WIRIS = [ 'mspace', 'none', 'menclose' ];
 
-// Skipped on purpose: the <mfenced> around the brackets draws growing round brackets on the phone instead, and a %
-// would hide the rest of the formula there.
-const SKIPPED_ON_PURPOSE = new RegExp( [
-	/<mfenced open="" close=""><mrow><mstyle><mo>\(<\/mo><\/mstyle>|<mstyle><mo>\)<\/mo><\/mstyle><\/mrow><\/mfenced>/.source,
-	/<mstyle><mo>%<\/mo><\/mstyle>/.source
-].join( '|' ), 'g' );
+// Skipped on purpose: the <mfenced> around the brackets draws growing round brackets on the phone instead.
+const SKIPPED_ON_PURPOSE = /<mfenced open="" close=""><mrow><mstyle><mo>\(<\/mo><\/mstyle>|<mstyle><mo>\)<\/mo><\/mstyle><\/mrow><\/mfenced>/g;
 
 /**
  * The tags in saved MathML that the phone app would skip.
@@ -29,7 +25,7 @@ export function tagsThePhoneSkips( mathml ) {
 }
 
 /**
- * Saved MathML without the brackets and percent signs the phone skips on purpose.
+ * Saved MathML without the brackets the phone skips on purpose.
  *
  * @param {string} mathml
  * @returns {string}
@@ -59,8 +55,8 @@ const PHONE_WORDS = {
 
 /**
  * The LaTeX the phone app draws for saved MathML: a copy of _parseMathRecursive in flutter_html_math 3.0.0
- * (lib/flutter_html_math.dart), the converter the app's HtmlText uses. If that LaTeX doesn't parse, the app draws
- * every formula of the note in this one's place.
+ * (lib/flutter_html_math.dart), the converter the app's HtmlText uses. If that LaTeX doesn't parse, the app draws the
+ * formula's paragraph with a simpler converter of its own, which reads # and labels on braces but loses other shapes.
  *
  * @param {string} mathml
  * @returns {string}

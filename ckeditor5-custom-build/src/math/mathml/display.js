@@ -87,6 +87,12 @@ const ARROW_PICTURES = ( () => {
 const OVER_BARS = new Set( [ '\u00AF', '\u203E', '\u0304', '\u0305' ] );
 const UNDER_BARS = new Set( [ '_', '\u0332', '\u203E' ] );
 
+// Signs saved full width for the phone app (PHONE_SIGNS in symbols.js) are drawn as the signs they stand for.
+const PLAIN_SIGNS = new Map( [ [ '％', '%' ], [ '＄', '$' ], [ '＆', '&' ], [ '＿', '_' ] ] );
+
+// A blank operator, also with the invisible marks that keep it on the phone app (phoneNeedsBlank in normalise.js).
+const BLANK = /^\u2062?\s+\u2062?$/;
+
 // WIRIS saves some accents as combining characters, which Chrome draws beside the letter instead of over it.
 const SPACING_ACCENTS = {
 	'\u20D7': '\u2192', '\u20D6': '\u2190', '\u20E1': '\u2194', '\u0302': '\u02C6', '\u0303': '\u02DC', '\u0307': '\u02D9',
@@ -495,13 +501,18 @@ function stacked( children, target ) {
 function token( source, children, target ) {
 	const element = target.createElementNS( MATHML, source.localName );
 	const text = children.map( child => child.nodeType === TEXT_NODE ? child.data : '' ).join( '' );
+
+	if ( PLAIN_SIGNS.has( text ) ) {
+		return create( target, 'mo', {}, [ PLAIN_SIGNS.get( text ) ] );
+	}
+
 	const styled = styledLetters( text.trim(), source.getAttribute( 'mathvariant' ) );
 	const accent = source.localName === 'mo' && SPACING_ACCENTS[ text.trim() ];
 
 	copyAttributes( source, element );
 
 	// WIRIS spaced formulas with blank operators and drew each as a plain space; Chrome would add operator spacing.
-	if ( source.localName === 'mo' && text && !text.trim() ) {
+	if ( source.localName === 'mo' && BLANK.test( text ) ) {
 		for ( const side of [ 'lspace', 'rspace' ] ) {
 			if ( !element.hasAttribute( side ) ) {
 				element.setAttribute( side, '0' );

@@ -22,14 +22,27 @@ export const OPERATORS = {
 	'′': '\\prime', '″': '{\\char"2033}', '‴': '{\\char"2034}', '\'': '{\\char"27}', '…': '\\ldots', '⋯': '\\cdots', '⋮': '\\vdots', '⊗': '\\otimes',
 	'⊕': '\\oplus', '∧': '\\wedge', '∨': '\\vee', '¬': '\\neg', '∀': '\\forall', '∃': '\\exists', '∄': '\\nexists',
 	'%': '\\%', '#': '\\#', '$': '\\$', '&': '\\&', '{': '\\{', '}': '\\}', '_': '\\_', '^': '{\\char"5E}',
+	'％': '\\%', '＄': '\\$', '＆': '\\&', '＿': '\\_',
 	'\\': '\\backslash', '‖': '\\|', '⟨': '\\langle', '⟩': '\\rangle', '〈': '\\langle', '〉': '\\rangle',
 	'⌊': '\\lfloor', '⌋': '\\rfloor', '⌈': '\\lceil', '⌉': '\\rceil', '−': '-', '∣': '{\\char"2223}', '√': '{\\char"221A}'
 };
 
 export const FUNCTION_NAMES = new Set( [
-	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'coth', 'arcsin', 'arccos', 'arctan',
+	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'cosec', 'sinh', 'cosh', 'tanh', 'coth', 'arcsin', 'arccos', 'arctan',
 	'log', 'ln', 'lg', 'exp', 'lim', 'max', 'min', 'sup', 'inf', 'det', 'gcd', 'deg', 'dim', 'ker', 'arg', 'Pr'
 ] );
+
+// The phone app puts these signs in its LaTeX as they are, where they mean something else: the sign is lost, or the
+// whole formula. Their full-width forms are ordinary characters there and look the same.
+export const PHONE_SIGNS = new Map( [ [ '%', '％' ], [ '$', '＄' ], [ '&', '＆' ], [ '_', '＿' ] ] );
+
+// Words WIRIS saved with a function name as one symbol: Distance as D i s tan c e. These are all the ones in saved
+// formulas. "cos t" is real maths, so cost counts only beside the words it was saved with.
+export const WORDS_WITH_FUNCTION_NAMES = new RegExp( `(?:^|[^A-Za-z])(?:${ [
+	'antilog', 'business', 'capacitance', 'constant', 'cosine', 'disintegrat', 'distance', 'logarithm', 'rectang',
+	'resistance', 'resultant', 'simultaneous', 'since', 'standard', 'stands', 'substance', 'tangent', 'tanks', 'using',
+	'(?:asset|estimated|the|to|total) +cost(?![a-z])', 'cost +(?:of|per|price|to)(?![a-z])'
+].join( '|' ) })`, 'g' );
 
 export const LIMIT_OPERATORS = new Set( [ '∑', '∏', '∐', '⋃', '⋂', '⨁', '⨂', 'lim', 'max', 'min', 'sup', 'inf' ] );
 

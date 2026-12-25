@@ -163,7 +163,7 @@ for ( const [ markup, entry ] of formulas ) {
 
 	const after = normaliseMathml( parseInto( savedHolder, saved ), { canonical: true } );
 
-	// The phone app shows every formula of the note in place of one whose LaTeX it can't read.
+	// The phone app draws a formula whose LaTeX it can't read with a simpler converter (see phoneLatex).
 	const phoneReads = mathml => {
 		try {
 			temml.renderToString( phoneLatex( mathml ), { throwOnError: true } );

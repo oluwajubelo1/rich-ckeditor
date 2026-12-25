@@ -344,13 +344,21 @@ export const CHEMISTRY_PALETTE = {
 // letters typed in a math formula otherwise stay as typed.
 const WORD_START = 'nothing+digit+function+frac+surd+binop+relop+punct+array+openfence+closefence+space';
 const FUNCTION_NAMES = [
-	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan',
+	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'cosec', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan',
 	'log', 'ln', 'lg', 'exp', 'lim', 'max', 'min', 'det', 'gcd'
+];
+
+// How words that start with one of those names go on, so that seconds stays a word and doesn't become sec onds. These are
+// the ones our content uses. "cost" is left out because it is also cos t; the save step looks at the words around it.
+const WORD_BEGINNINGS = [
+	'since', 'singl', 'cosin', 'cosme', 'costs', 'tange', 'tanni', 'tanks', 'cotto', 'secon', 'secti', 'secto', 'secur', 'secs',
+	'logari', 'logic', 'expan', 'expe', 'expl', 'expo', 'expr', 'limes', 'limit', 'maxim', 'miner', 'minim', 'minin', 'minor',
+	'mins', 'minus', 'minut', 'detai', 'detec', 'deter', 'degre'
 ];
 
 export const MATH_SHORTCUTS = {
 	...Object.fromEntries( FUNCTION_NAMES.map( name => [ name, { after: WORD_START, value: `\\${ name }` } ] ) ),
-	cosec: { after: WORD_START, value: '\\operatorname{cosec}' },
+	...Object.fromEntries( WORD_BEGINNINGS.map( letters => [ letters, { after: WORD_START, value: letters } ] ) ),
 	sqrt: { after: WORD_START, value: '\\sqrt{#?}' },
 	deg: { after: 'digit+space', value: '\\degree' },
 	'xx': '\\times',

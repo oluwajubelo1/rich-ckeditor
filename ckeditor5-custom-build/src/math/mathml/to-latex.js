@@ -11,6 +11,9 @@ const SYMMETRIC_FENCES = new Set( [ '|', '‖' ] );
 const MATHML_WHITESPACE = /^[ \t\n\r]+|[ \t\n\r]+$/g;
 const SPACE_ONLY = /^[\s\u00a0\u2000-\u200a\u202f\u205f\u3000]+$/u;
 const LATIN = /^[A-Za-z]$/;
+// cosec as WIRIS saved it, cos e c, and as we save it for the phone app, cos ec (phoneRow in normalise.js).
+const COSEC = /\\cos(?: ec|\\mathrm\{ec\})([A-Za-z]?)/g;
+const COSEC_BASE = /^\\cos\\mathrm\{ec\}$/;
 
 const LETTER_VARIANTS = {
 	normal: '\\mathrm', bold: '\\mathbf', 'bold-italic': '\\boldsymbol', 'double-struck': '\\mathbb',
@@ -55,7 +58,8 @@ export function mathmlToLatex( mathElement ) {
 	const state = { lossy: new Set(), variant: null, chemistry: classes.includes( CHEMISTRY_CLASS ) };
 
 	return {
-		latex: convertSequence( rootChildren( mathElement ), state ).replace( / {2,}/g, ' ' ).replace( /^ +|(?<!\\) +$/g, '' ),
+		latex: convertSequence( rootChildren( mathElement ), state ).replace( / {2,}/g, ' ' ).replace( /^ +|(?<!\\) +$/g, '' )
+			.replace( COSEC, ( match, next ) => next ? `\\cosec ${ next }` : '\\cosec' ),
 		chemistry: state.chemistry,
 		lossy: [ ...state.lossy ]
 	};
@@ -616,7 +620,7 @@ function scriptBase( node, state ) {
 
 	const tex = convertNode( node, state );
 
-	return isAtomic( node ) ? tex : `{${ tex }}`;
+	return isAtomic( node ) || COSEC_BASE.test( tex ) ? tex : `{${ tex }}`;
 }
 
 function convertScripts( node, state ) {
