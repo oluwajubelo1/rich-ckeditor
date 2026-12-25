@@ -1,5 +1,5 @@
 import { CHEMISTRY_CLASS, MATHML_NAMESPACE, escapeAttribute } from './markup.js';
-import { FUNCTION_NAMES, INVISIBLE, splitAlphanumeric } from './symbols.js';
+import { FUNCTION_NAMES, INVISIBLE, PHONE_SIGNS, WORDS_WITH_FUNCTION_NAMES, splitAlphanumeric } from './symbols.js';
 
 const TOKENS = new Set( [ 'mi', 'mn', 'mo', 'mtext', 'ms' ] );
 const SCRIPTED = new Set( [ 'mfrac', 'msup', 'msub', 'msubsup', 'munder', 'mover', 'munderover', 'mroot' ] );
@@ -34,6 +34,12 @@ const LATIN_LETTER = /^[A-Za-z]$/;
 const ITALIC_MARK = 'c54-italic';
 const PHONE_ROWS = new Set( [ 'math', 'mrow', 'mtd', 'msqrt', 'menclose', 'mphantom', 'mstyle' ] );
 const BOX_STYLE = 'border:1px solid;padding:0.1em 0.2em';
+// Signs and function names the phone app puts space beside itself.
+const PHONE_SPACES = /^(?![∞∠])[\p{Sm}⇌*,:;-]$/u;
+const PHONE_FUNCTIONS = new Set( [
+	'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'cosec', 'sinh', 'cosh', 'tanh', 'coth', 'log', 'ln'
+] );
+const PLAIN_SIGNS = new Map( Array.from( PHONE_SIGNS, ( [ plain, saved ] ) => [ saved, plain ] ) );
 const PHONE_ACCENTS = { mover: { '^': '\u02c6', '~': '\u02dc' }, munder: { _: '\u00af' } };
 const TEXT_PIECES = /[\s\u00a0]|[\p{L}\p{M}]+|\p{N}+(?:[.,]\p{N}+)*|[\s\S]/gu;
 
@@ -59,7 +65,7 @@ export function normaliseMathml( mathElement, { chemistry, display, canonical = 
 	let children = sequence( tree.children, options, {} );
 
 	if ( !canonical ) {
-		children = phoneRow( children.map( forPhones ) );
+		children = phoneRow( children );
 	}
 
 	if ( children.length === 1 && children[ 0 ].name === 'mrow' && !Object.keys( children[ 0 ].attrs ).length ) {
@@ -159,6 +165,10 @@ function isApplyFunction( node ) {
 	return node && node.name === 'mo' && node.text === '\u2061';
 }
 
+function isBlank( node ) {
+	return node.name === 'mo' && node.text === '\u00a0';
+}
+
 function isSpaceOf( node, width ) {
 	return node && node.name === 'mspace' && node.attrs.width === width && !node.attrs.linebreak;
 }
@@ -167,16 +177,16 @@ function isPaddingSpace( node ) {
 	return node && node.name === 'mspace' && Boolean( node.attrs.width ) && !node.attrs.linebreak;
 }
 
-function isFunction( node ) {
+function isFunction( node, names = FUNCTION_NAMES ) {
 	if ( !node ) {
 		return false;
 	}
 
 	if ( node.name === 'mi' ) {
-		return FUNCTION_NAMES.has( node.text.trim() );
+		return names.has( node.text.trim() );
 	}
 
-	return ( SUBSUP.has( node.name ) || UNDEROVER.has( node.name ) ) && isFunction( node.children[ 0 ] );
+	return ( SUBSUP.has( node.name ) || UNDEROVER.has( node.name ) ) && isFunction( node.children[ 0 ], names );
 }
 
 function isLineBreak( node ) {
@@ -302,7 +312,38 @@ function sequence( children, options, inherited ) {
 		.flatMap( child => normaliseNode( child, options, inherited ) )
 		.flatMap( node => node.name === 'mrow' && ( options.canonical || !isFenced( node ) ) ? node.children : [ node ] );
 
-	return mergeWords( attachPrescripts( mergeNumbers( options.canonical ? splitFencedBases( nodes ) : nodes ) ) );
+	return spellWords( mergeWords( attachPrescripts( mergeNumbers( options.canonical ? splitFencedBases( nodes ) : nodes ) ) ) );
+}
+
+// Distance saved as D i s tan c e goes back to letters: as a function name, tan would stand apart (Dis tan ce).
+function spellWords( nodes ) {
+	const spelled = nodes.map( spelling );
+	// Only the first letter of a word may be a capital: sin CED is the sine of an angle, not since.
+	const text = spelled.join( '' ).replace( /(?:^|[^A-Za-z])[A-Z]/g, start => start.toLowerCase() );
+	const words = Array.from( text.matchAll( WORDS_WITH_FUNCTION_NAMES ), match => [ match.index, match.index + match[ 0 ].length ] );
+	let end = 0;
+
+	return nodes.flatMap( ( node, index ) => {
+		const start = end;
+
+		end += spelled[ index ].length;
+
+		return node.name === 'mi' && FUNCTION_NAMES.has( node.text ) && words.some( ( [ from, to ] ) => from <= start && end <= to ) ?
+			Array.from( node.text, letter => token( 'mi', letter ) ) : [ node ];
+	} );
+}
+
+// What a node adds to the word it stands in: its letters, a space for a blank, or a line end, which ends the word. The
+// last letter can carry a power.
+function spelling( node ) {
+	const scripted = SUBSUP.has( node.name );
+	const { text = '' } = scripted ? node.children[ 0 ] : node;
+
+	if ( /^[A-Za-z]+$/.test( text ) ) {
+		return scripted ? `${ text }\n` : text;
+	}
+
+	return text === '\u00a0' ? ' ' : '\n';
 }
 
 // Temml writes \mathbf{km} as one <mi> per letter; WIRIS wrote a bold or upright word as one <mi>.
@@ -317,6 +358,12 @@ function mergeWords( nodes ) {
 			const text = last.text + node.text;
 
 			out[ out.length - 1 ] = token( 'mi', text, node.attrs.mathvariant === 'normal' ? {} : { mathvariant: node.attrs.mathvariant } );
+			continue;
+		}
+
+		// The two parts of cosec as we save it (phoneRow).
+		if ( node.text === 'ec' && last && last.text === 'cos' ) {
+			out[ out.length - 1 ] = token( 'mi', 'cosec' );
 			continue;
 		}
 
@@ -536,7 +583,7 @@ function normaliseToken( node, options, inherited ) {
 	}
 
 	if ( name === 'mo' ) {
-		plain = plain.replace( /\u2212/g, '-' ).replace( /\u2217/g, '*' );
+		plain = PLAIN_SIGNS.get( plain ) || plain.replace( /\u2212/g, '-' ).replace( /\u2217/g, '*' );
 	}
 
 	if ( /^[\p{Nd}\p{No}]+$/u.test( plain ) ) {
@@ -900,9 +947,9 @@ function forPhones( node ) {
 		return node;
 	}
 
-	const children = PHONE_ROWS.has( node.name ) ? phoneRow( node.children.map( forPhones ) ) :
+	const children = PHONE_ROWS.has( node.name ) ? phoneRow( node.children ) :
 		node.children.map( child => {
-			const nodes = phoneRow( [ forPhones( child ) ] );
+			const nodes = phoneRow( [ child ] );
 
 			return nodes.length === 1 ? nodes[ 0 ] : element( 'mrow', {}, nodes );
 		} );
@@ -919,10 +966,11 @@ function forPhones( node ) {
 
 	// The phone writes an accent as a script, and x^{^} or x_{_} is LaTeX it can't read, and x^{~} draws no tilde;
 	// these draw the same.
-	const accent = PHONE_ACCENTS[ node.name ] && children[ 1 ] && children[ 1 ].name === 'mo' && PHONE_ACCENTS[ node.name ][ children[ 1 ].text ];
+	const script = node.children[ 1 ];
+	const accent = PHONE_ACCENTS[ node.name ] && script && script.name === 'mo' && PHONE_ACCENTS[ node.name ][ script.text ];
 
 	if ( accent ) {
-		return { ...node, children: [ children[ 0 ], token( 'mo', accent, children[ 1 ].attrs ) ] };
+		return { ...node, children: [ children[ 0 ], token( 'mo', accent, script.attrs ) ] };
 	}
 
 	return { ...node, children };
@@ -930,24 +978,40 @@ function forPhones( node ) {
 
 function phoneRow( nodes ) {
 	return nodes.flatMap( ( node, index ) => {
-		const shaped = node.name === 'mmultiscripts' ? isotopeForPhones( node ) : [ node ];
 		const next = nodes[ index + 1 ];
+		let shaped = node.name === 'mmultiscripts' ? isotopeForPhones( forPhones( node ) ) : [ forPhones( node ) ];
 
-		// Without it the phone writes sin x as \sinx, which LaTeX can't read; the phone then shows every formula of
-		// the note in this one's place.
+		// The phone doesn't know cosec, but it writes cos and then ec as \cosec, which it draws like \sin.
+		if ( node.name === 'mi' && node.text === 'cosec' && !node.attrs.mathvariant ) {
+			shaped = [ token( 'mi', 'cos' ), token( 'mi', 'ec' ) ];
+		}
+
+		// Without it the phone writes sin x as \sinx, which LaTeX can't read.
 		if ( node.name === 'mi' && FUNCTION_NAMES.has( node.text ) && next && !isApplyFunction( next ) ) {
 			return [ ...shaped, token( 'mo', '\u2061' ) ];
 		}
 
-		// The phone writes % as it is, and in LaTeX % starts a comment: the rest of the formula is lost and the phone
-		// shows every formula of the note in this one's place. It drops an <mstyle> with what it holds, so only the
-		// % is missing there, as a % at the end of a formula already is.
-		if ( node.text === '%' ) {
-			return [ element( 'mstyle', {}, [ node ] ) ];
+		// As an identifier, so that browsers don't put the space of an unknown operator around it.
+		if ( node.name === 'mo' && PHONE_SIGNS.has( node.text ) ) {
+			return [ token( 'mi', PHONE_SIGNS.get( node.text ), node.attrs ) ];
+		}
+
+		if ( isBlank( node ) && phoneNeedsBlank( nodes, index ) ) {
+			return [ token( 'mo', '\u2062\u00a0\u2062' ) ];
 		}
 
 		return shaped;
 	} );
+}
+
+// The phone trims what a token holds, so a blank is lost and words run together: Massofload. Invisible marks on both
+// sides keep it. Of several blanks one is enough, and beside = or sin the phone leaves space itself.
+function phoneNeedsBlank( nodes, index ) {
+	const previous = nodes[ index - 1 ];
+	const next = nodes.slice( index ).find( node => !isBlank( node ) );
+
+	return Boolean( previous && next ) && !isBlank( previous ) &&
+		![ previous, next ].some( node => isFunction( node, PHONE_FUNCTIONS ) || node.name === 'mo' && PHONE_SPACES.test( node.text ) );
 }
 
 // The phone grows only <mfenced> brackets, always drawn round; browsers don't draw <mfenced> at all. Empty open and

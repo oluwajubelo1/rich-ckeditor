@@ -19,10 +19,9 @@ const save = ( latex, chemistry ) => latexToMathml( latex, { chemistry, parseHtm
 const PALETTES = [ ...MATH_PALETTES.map( palette => [ palette, false ] ), [ CHEMISTRY_PALETTE, true ] ];
 const MATRIX_COMMANDS = [ 'addRowAfter', 'addColumnAfter', 'removeRow', 'removeColumn' ];
 
-// Items whose saved formula the phone app can't read, so it draws every formula of the note in its place. WIRIS saves
-// them the same way. #, $ and & would need \\# in the phone's LaTeX; a blank is a run of _; a label on a brace is a
-// second script on the brace's script.
-const PHONE_CANNOT_READ = new Set( [ 'Hash', 'Dollar', 'Ampersand', 'Blank to fill in', 'Brace over', 'Brace under' ] );
+// Items the phone app draws with its fallback converter (see phoneLatex): a # as it is, and a label on a brace, which is
+// a second script on the brace's script.
+const PHONE_CANNOT_READ = new Set( [ 'Hash', 'Brace over', 'Brace under' ] );
 
 for ( const [ palette, chemistry ] of PALETTES ) {
 	test( `palette ${ palette.label }: every item saves, empty or filled in, as tags the phone app draws`, () => {

@@ -5,8 +5,9 @@ admin installs today, but formulas are handled by our own plugin.
 
 Formulas are saved as MathML, the way WIRIS saves them, so the phone app, the desktop app and the website keep
 drawing them the way they do now. A few shapes differ where the phone app can't draw what WIRIS saves: growing
-round brackets, isotopes, lines one under the other, boxes, hats and lines under, and the mark after sin or log
-(`forPhones` in `normalise.js`). A formula you open and save without editing keeps its MathML exactly as it was.
+round brackets, isotopes, lines one under the other, boxes, hats and lines under, blanks between words, cosec, the
+mark after sin or log, and the signs % $ & _ (`forPhones` in `normalise.js`). A formula you open and save without
+editing keeps its MathML exactly as it was.
 
 The toolbar's Math and Chemistry buttons (also under the names `mathType` and `chemType`, so the admin's toolbar
 config works unchanged) open the formula window: a MathLive field with palettes and a LaTeX view. Double-click a

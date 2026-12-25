@@ -19,16 +19,28 @@ const parseHtml = html => {
 };
 const save = ( latex, options = {} ) => latexToMathml( latex, { parseHtml, ...options } );
 const wiris = ( inner, attributes = '' ) => `<math ${ NS }${ attributes }>${ inner }</math>`;
+const letters = word => Array.from( word, letter => `<mi>${ letter }</mi>` ).join( '' );
 const round = inner => `<mfenced open="" close=""><mrow><mstyle><mo>(</mo></mstyle>${ inner }<mstyle><mo>)</mo></mstyle></mrow></mfenced>`;
 
 // Each saved shape is what WIRIS itself saved for the same formula, except the few written for the phone app
-// (forPhones in normalise.js): growing round brackets, isotopes, lines, boxes and the mark after a function name.
+// (forPhones in normalise.js): growing round brackets, isotopes, lines, boxes, the mark after a function name, the marks
+// around a blank between words, and % $ & _ full width.
 const cases = [
 	[ 'spaces typed between terms', 'x\\ =\\ 2', '<mi>x</mi><mo>&nbsp;</mo><mo>=</mo><mo>&nbsp;</mo><mn>2</mn>' ],
 	[ 'fraction', '\\frac{a+b}{2}', '<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></mfrac>' ],
 	[ 'minus sign is a plain hyphen', 'x-y', '<mi>x</mi><mo>-</mo><mi>y</mi>' ],
 	[ 'function names keep the invisible apply-function, so the phone does not read sin x as \\sinx', '\\sin x+2\\cos\\theta',
 		'<mi>sin</mi><mo>\u2061</mo><mi>x</mi><mo>+</mo><mn>2</mn><mi>cos</mi><mo>\u2061</mo><mi>θ</mi>' ],
+	[ 'a function name inside a word goes back to letters', 'Dis\\tan ce+cons\\tan t', `${ letters( 'Distance' ) }<mo>+</mo>${ letters( 'constant' ) }` ],
+	[ 'cosec, in two parts the phone reads as its own \\cosec', '\\cosec x+\\cosec^{2}x', '<mi>cos</mi><mi>ec</mi><mo>\u2061</mo><mi>x</mi><mo>+</mo>' +
+		'<msup><mrow><mi>cos</mi><mi>ec</mi></mrow><mn>2</mn></msup><mi>x</mi>' ],
+	[ 'cost beside a word it is saved with', 'Total\\ \\cos t', `${ letters( 'Total' ) }<mo>\u2062&nbsp;\u2062</mo>${ letters( 'cost' ) }` ],
+	[ 'a function of a letter stays a function', 'u\\sin a+x\\ \\cos t+\\log ar',
+		'<mi>u</mi><mi>sin</mi><mo>\u2061</mo><mi>a</mi><mo>+</mo><mi>x</mi><mo>&nbsp;</mo><mi>cos</mi><mo>\u2061</mo><mi>t</mi>' +
+		'<mo>+</mo><mi>log</mi><mo>\u2061</mo><mi>a</mi><mi>r</mi>' ],
+	[ 'an angle after a function stays an angle', '\\sin CED=\\tan KS', `<mi>sin</mi><mo>\u2061</mo>${ letters( 'CED' ) }<mo>=</mo><mi>tan</mi><mo>\u2061</mo>${ letters( 'KS' ) }` ],
+	[ 'a blank the phone would lose, between words and before a unit', 'of\\ load=5\\ \\ cm',
+		`${ letters( 'of' ) }<mo>\u2062&nbsp;\u2062</mo>${ letters( 'load' ) }<mo>=</mo><mn>5</mn><mo>\u2062&nbsp;\u2062</mo><mo>&nbsp;</mo>${ letters( 'cm' ) }` ],
 	[ 'limit', '\\lim\\limits_{x\\rightarrow0}', '<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>' ],
 	[ 'growing brackets', '\\left(27\\right)^{\\frac{1}{3}}',
 		`<msup>${ round( '<mn>27</mn>' ) }<mfrac><mn>1</mn><mn>3</mn></mfrac></msup>` ],
@@ -49,12 +61,14 @@ const cases = [
 	[ 'line under, with the macron the phone can read', '\\underline{x}', '<munder><mi>x</mi><mo>\u00af</mo></munder>' ],
 	[ 'arc', '\\overgroup{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>⏜</mo></mover>' ],
 	[ 'anything over anything', '\\overset{a}{AB}', '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mi>a</mi></mover>' ],
-	[ 'degree, percent and hash are operators', '90\\degree+5\\%\\#', '<mn>90</mn><mo>°</mo><mo>+</mo><mn>5</mn><mstyle><mo>%</mo></mstyle><mo>#</mo>' ],
-	[ 'percent, in a part the phone skips (in its LaTeX % hides the rest)', '\\frac{40\\%}{20\\%}=2',
-		'<mfrac><mrow><mn>40</mn><mstyle><mo>%</mo></mstyle></mrow><mrow><mn>20</mn><mstyle><mo>%</mo></mstyle></mrow></mfrac><mo>=</mo><mn>2</mn>' ],
+	[ 'degree, percent and hash are operators', '90\\degree+5\\%\\#', '<mn>90</mn><mo>°</mo><mo>+</mo><mn>5</mn><mi>％</mi><mo>#</mo>' ],
+	[ 'percent, full width for the phone (in its LaTeX % hides the rest)', '\\frac{40\\%}{20\\%}=2',
+		'<mfrac><mrow><mn>40</mn><mi>％</mi></mrow><mrow><mn>20</mn><mi>％</mi></mrow></mfrac><mo>=</mo><mn>2</mn>' ],
+	[ 'dollar, ampersand and a blank to fill in, full width for the phone', '\\$1=₦A\\&\\_\\_',
+		'<mi>＄</mi><mn>1</mn><mo>=</mo><mo>₦</mo><mi>A</mi><mi>＆</mi><mi>＿</mi><mi>＿</mi>' ],
 	[ 'bold letters', '\\mathbf{F}=m\\boldsymbol{a}', '<mi mathvariant="bold">F</mi><mo>=</mo><mi>m</mi><mi mathvariant="bold-italic">a</mi>' ],
 	[ 'text becomes the tokens WIRIS wrote for words', '\\text{Total (kg)}',
-		'<mi>Total</mi><mo>&nbsp;</mo><mo stretchy="false">(</mo><mi>kg</mi><mo stretchy="false">)</mo>' ],
+		'<mi>Total</mi><mo>\u2062&nbsp;\u2062</mo><mo stretchy="false">(</mo><mi>kg</mi><mo stretchy="false">)</mo>' ],
 	[ 'line breaks', '\\begin{array}{l}x=1\\\\y=2\\end{array}',
 		'<mtable columnalign="left"><mtr><mtd><mi>x</mi><mo>=</mo><mn>1</mn></mtd></mtr><mtr><mtd><mi>y</mi><mo>=</mo><mn>2</mn></mtd></mtr></mtable>' ],
 	[ 'empty lines at either end are dropped', '\\begin{array}{l}\\\\x=1\\\\\\end{array}', '<mi>x</mi><mo>=</mo><mn>1</mn>' ],
@@ -158,7 +172,7 @@ test( 'saving: an enclosure saves without the drawing options MathLive writes fo
 
 test( 'saving: text is escaped, and its single letters stay upright', () => {
 	assert.equal( save( '\\text{a<b \\& c>d}' ),
-		wiris( '<mi mathvariant="normal">a</mi><mo>&lt;</mo><mi mathvariant="normal">b</mi><mo>&nbsp;</mo><mo>&amp;</mo><mo>&nbsp;</mo>' +
+		wiris( '<mi mathvariant="normal">a</mi><mo>&lt;</mo><mi mathvariant="normal">b</mi><mo>\u2062&nbsp;\u2062</mo><mi>＆</mi><mo>\u2062&nbsp;\u2062</mo>' +
 			'<mi mathvariant="normal">c</mi><mo>&gt;</mo><mi mathvariant="normal">d</mi>' ) );
 } );
 
@@ -196,17 +210,24 @@ const roundTrips = [
 	[ 'WIRIS line under', '<munder><mi>x</mi><mo>_</mo></munder>' ],
 	[ 'WIRIS hat', '<mover><mi>x</mi><mo>^</mo></mover>' ],
 	[ 'WIRIS tilde', '<mover><mi>x</mi><mo>~</mo></mover>' ],
+	[ 'WIRIS word with a function name inside', `${ letters( 'Dis' ) }<mi>tan</mi>${ letters( 'ce' ) }<mo>&nbsp;</mo>${ letters( 'moved' ) }` ],
+	[ 'WIRIS cosec as one word', '<mi>cosec</mi><mi>x</mi><mo>+</mo><msup><mi>cosec</mi><mn>2</mn></msup><mi>x</mi>' ],
+	[ 'cosec saved by this editor', '<mi>cos</mi><mi>ec</mi><mo>\u2061</mo><mi>x</mi><mo>+</mo><msup><mrow><mi>cos</mi><mi>ec</mi></mrow><mn>2</mn></msup><mi>x</mi>' ],
+	[ 'WIRIS cost beside a word', `<mi>cos</mi><mi>t</mi><mo>&nbsp;</mo>${ letters( 'of' ) }<mo>&nbsp;</mo>${ letters( 'asset' ) }` ],
+	[ 'a word saved by this editor', `${ letters( 'of' ) }<mo>\u2062&nbsp;\u2062</mo>${ letters( 'load' ) }` ],
+	[ 'signs saved by this editor', '<mi>＄</mi><mn>1</mn><mo>+</mo><mn>5</mn><mi>％</mi><mi>＆</mi><mi>＿</mi>' ],
+	[ 'percent as this editor saved it at first', '<mn>40</mn><mstyle><mo>%</mo></mstyle><mo>=</mo><mn>2</mn>' ],
 	[ 'WIRIS percent in a fraction', '<mfrac><mrow><mn>40</mn><mo>%</mo></mrow><mrow><mn>20</mn><mo>%</mo></mrow></mfrac><mo>=</mo><mn>2</mn>' ],
 	[ 'WIRIS percent in words', '<mo>=</mo><mfrac><mtext>%&nbsp;Change&nbsp;in&nbsp;Price</mtext><mn>2</mn></mfrac>' ],
 	[ 'equilibrium constant in a chemistry formula', '<msub><mi mathvariant="normal">K</mi><mi mathvariant="normal">c</mi></msub>', ' class="wrs_chemistry"' ],
 	[ 'isotope with a charge', '<mmultiscripts><mi mathvariant="normal">U</mi><none/><mrow><mn>2</mn><mo>+</mo></mrow><mprescripts/><mn>92</mn><mn>238</mn></mmultiscripts>', ' class="wrs_chemistry"' ]
 ];
 
-// If the phone's LaTeX doesn't parse, the app draws every formula of the note in this one's place.
+// If the phone's LaTeX doesn't parse, the app falls back on a converter that loses some shapes (see phoneLatex).
 const phoneReads = ( mathml, name = '' ) => assert.doesNotThrow( () => temml.renderToString( phoneLatex( mathml ), { throwOnError: true } ),
 	`${ name }\n${ mathml }\n${ phoneLatex( mathml ) }` );
 
-// The phone can't read #, $ or & in any form (its LaTeX would need \\#); WIRIS formulas have the same gap.
+// A # is left as it is: the app's fallback draws it.
 const PHONE_CANNOT_READ = new Set( [ 'degree, percent and hash are operators' ] );
 
 test( 'saving: the phone app can read every saved formula', () => {
@@ -231,7 +252,12 @@ test( 'saving: what the phone app draws', () => {
 	assert.equal( phone( '\\begin{array}{l}x=1\\\\y=2\\end{array}' ), '\\begin{matrix}x=1 &  \\\\y=2 & \\end{matrix}', 'two lines' );
 	assert.equal( phone( '\\boxed{x=4}' ), 'x=4', 'the answer shows, without the box' );
 	assert.equal( phone( '\\hat{x}+\\underline{y}' ), 'x^{\u02c6}+y_{\u00af}' );
-	assert.equal( phone( '\\frac{40\\%}{20\\%}=2' ), '\\frac{40}{20}=2', 'the rest of the formula shows, without the %' );
+	assert.equal( phone( '\\frac{40\\%}{20\\%}=2' ), '\\frac{40％}{20％}=2' );
+	assert.equal( phone( '\\$1=₦1{,}500' ), '＄1=₦1,500' );
+	assert.equal( phone( 'Dis\\tan ce\\ moved\\ by\\ load' ), 'Distance\u2062\u00a0\u2062moved\u2062\u00a0\u2062by\u2062\u00a0\u2062load', 'words stay whole and apart' );
+	assert.equal( phone( 'x\\ =\\ 2,\\ y\\ =\\ \\sin\\ x' ), 'x=2,y=\\sin\u2061x', 'no blanks where the phone leaves space itself' );
+	assert.equal( phone( '\\arcsin\\ x' ), 'arcsin\u2061\u2062\u00a0\u2062x', 'a blank after a name the phone does not know' );
+	assert.equal( phone( '\\cosec\\ x+\\cosec^{2}\\ x' ), '\\cosec\u2061x+\\cosec^{2}x' );
 } );
 
 for ( const [ name, inner, attributes ] of roundTrips ) {

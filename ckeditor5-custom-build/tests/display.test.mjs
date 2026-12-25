@@ -185,6 +185,16 @@ test( 'a blank operator WIRIS used as a space gets no operator spacing around it
 		shown( '<mi>x</mi><mo>&nbsp;</mo><mo>=</mo><mo lspace="1em">&nbsp;</mo><mn>1</mn>' ),
 		math( '<mi>x</mi><mo lspace="0" rspace="0">&nbsp;</mo><mo>=</mo><mo lspace="1em" rspace="0">&nbsp;</mo><mn>1</mn>' )
 	);
+	assert.equal(
+		shown( '<mi>x</mi><mo>\u2062&nbsp;\u2062</mo><mi>sin</mi><mo>\u2061</mo><mi>y</mi>' ),
+		math( '<mi>x</mi><mo lspace="0" rspace="0">\u2062&nbsp;\u2062</mo><mi>sin</mi><mo>\u2061</mo><mi>y</mi>' ),
+		'also with the marks saved for the phone app'
+	);
+} );
+
+test( 'signs saved full width for the phone app are drawn as WIRIS saved them', () => {
+	assert.equal( shown( '<mi>＄</mi><mn>5</mn><mi>％</mi><mi>＆</mi><mi>＿</mi>' ), math( '<mo>$</mo><mn>5</mn><mo>%</mo><mo>&amp;</mo><mo>_</mo>' ) );
+	assert.equal( shown( '<mi>constructor</mi>' ), math( '<mi>constructor</mi>' ), 'a word that JavaScript objects have as a name' );
 } );
 
 test( 'each pair of bars or brackets gets a row of its own, so Chrome stretches it to its own content only', () => {
