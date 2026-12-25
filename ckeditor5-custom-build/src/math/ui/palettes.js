@@ -24,9 +24,23 @@ const GREEK_UPPER = [
 	[ '\\Omega', 'Omega' ]
 ];
 
-const MATRIX = rows => rows.map( row => row.join( '&' ) ).join( '\\\\' );
-const BOXES_2X2 = MATRIX( [ [ '#0', '#?' ], [ '#?', '#?' ] ] );
-const BOXES_3X3 = MATRIX( [ [ '#0', '#?', '#?' ], [ '#?', '#?', '#?' ], [ '#?', '#?', '#?' ] ] );
+const matrix = ( rows, columns, open, close ) => {
+	const cells = Array.from( { length: rows }, ( _, row ) =>
+		Array.from( { length: columns }, ( __, column ) => row || column ? '#?' : '#0' ).join( '&' ) );
+	const table = `\\begin{matrix}${ cells.join( '\\\\' ) }\\end{matrix}`;
+
+	return open ? `\\left${ open }${ table }\\right${ close }` : table;
+};
+
+// A matrix whose rows and columns are picked when its button is pressed, as in WIRIS.
+const sizedMatrix = ( title, open, close ) => ( {
+	insertSized: ( rows, columns ) => matrix( rows, columns, open, close ),
+	title,
+	face: matrix( 2, 2, open, close )
+} );
+
+const CURLY_LEFT = item( '\\left\\{\\begin{array}{l}#0\\\\#?\\end{array}\\right.', 'Cases (curly bracket on the left)' );
+const CURLY_RIGHT = item( '\\left.\\begin{array}{l}#0\\\\#?\\end{array}\\right\\}', 'Curly bracket on the right' );
 
 export const MATH_PALETTES = [
 	{
@@ -100,8 +114,8 @@ export const MATH_PALETTES = [
 			item( '\\left\\langle #0\\right\\rangle', 'Angle brackets' ),
 			item( '\\left\\lfloor #0\\right\\rfloor', 'Floor' ),
 			item( '\\left\\lceil #0\\right\\rceil', 'Ceiling' ),
-			item( '\\left\\{\\begin{array}{l}#0\\\\#?\\end{array}\\right.', 'Cases (curly bracket on the left)' ),
-			item( '\\left.\\begin{array}{l}#0\\\\#?\\end{array}\\right\\}', 'Curly bracket on the right' ),
+			CURLY_LEFT,
+			CURLY_RIGHT,
 			item( '\\left(#0\\right.', 'Opening bracket only' ),
 			item( '\\left.#0\\right)', 'Closing bracket only' )
 		]
@@ -110,11 +124,18 @@ export const MATH_PALETTES = [
 		id: 'matrices',
 		label: 'Matrices',
 		items: [
-			item( `\\left(\\begin{matrix}${ BOXES_2X2 }\\end{matrix}\\right)`, '2 by 2 matrix' ),
-			item( `\\left(\\begin{matrix}${ BOXES_3X3 }\\end{matrix}\\right)`, '3 by 3 matrix' ),
-			item( `\\left[\\begin{matrix}${ BOXES_2X2 }\\end{matrix}\\right]`, '2 by 2 matrix in square brackets' ),
-			item( `\\left|\\begin{matrix}${ BOXES_2X2 }\\end{matrix}\\right|`, 'Determinant' ),
-			item( '\\left(\\begin{matrix}#0\\\\#?\\end{matrix}\\right)', 'Column vector' ),
+			sizedMatrix( 'Matrix with round brackets', '(', ')' ),
+			sizedMatrix( 'Matrix with square brackets', '[', ']' ),
+			sizedMatrix( 'Matrix with curly brackets', '\\{', '\\}' ),
+			sizedMatrix( 'Matrix with bars (determinant)', '|', '|' ),
+			sizedMatrix( 'Table without brackets' ),
+			item( matrix( 1, 2, '(', ')' ), 'Row with round brackets' ),
+			item( matrix( 2, 1, '(', ')' ), 'Column with round brackets' ),
+			item( matrix( 1, 2, '[', ']' ), 'Row with square brackets' ),
+			item( matrix( 2, 1, '[', ']' ), 'Column with square brackets' ),
+			CURLY_LEFT,
+			CURLY_RIGHT,
+			item( '\\left\\{\\begin{array}{ll}#0&#?\\\\#?&#?\\end{array}\\right.', 'Piecewise function (values and conditions)' ),
 			item( '\\begin{array}{l}#0\\\\#?\\end{array}', 'Lines, one under the other' ),
 			item( '\\begin{array}{c|c}#0&#?\\\\#?&#?\\end{array}', 'Table with a line between columns' ),
 			// The field can't draw a line under a row (\hline); the editor shows it once the formula is saved. The button

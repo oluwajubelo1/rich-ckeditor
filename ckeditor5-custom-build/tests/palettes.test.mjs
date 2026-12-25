@@ -54,6 +54,41 @@ for ( const [ palette, chemistry ] of PALETTES ) {
 	} );
 }
 
+const SIZED_MATRICES = MATH_PALETTES.flatMap( palette => palette.items ).filter( paletteItem => paletteItem.insertSized );
+const SIZES = [ [ 1, 1 ], [ 1, 4 ], [ 4, 1 ], [ 2, 2 ], [ 3, 4 ], [ 6, 6 ], [ 10, 10 ] ];
+
+test( 'palettes: a matrix of any size comes in every bracket WIRIS had, in curly brackets and without brackets', () => {
+	const around = SIZED_MATRICES.map( paletteItem => {
+		const table = '\\begin{matrix}#0&#?\\end{matrix}';
+
+		return paletteItem.insertSized( 1, 2 ).split( table );
+	} );
+
+	assert.deepEqual( around, [
+		[ '\\left(', '\\right)' ], [ '\\left[', '\\right]' ], [ '\\left\\{', '\\right\\}' ], [ '\\left|', '\\right|' ], [ '', '' ]
+	] );
+} );
+
+for ( const paletteItem of SIZED_MATRICES ) {
+	test( `palettes: ${ paletteItem.title } keeps its rows, columns and brackets in every size, and the phone app reads it`, () => {
+		for ( const [ rows, columns ] of SIZES ) {
+			const latex = paletteItem.insertSized( rows, columns );
+
+			for ( const box of [ '\\placeholder{}', 'x' ] ) {
+				const saved = save( latex.replace( /#[0?]/g, box ), false );
+				const math = parseHtml( saved ).querySelector( 'math' );
+				const size = `${ rows } by ${ columns }, ${ box }`;
+
+				assert.deepEqual( [ ...math.querySelectorAll( 'mtr' ) ].map( row => row.children.length ), Array( rows ).fill( columns ), size );
+				assert.deepEqual( [ ...math.querySelectorAll( 'mo' ) ].map( sign => sign.textContent ),
+					latex.replace( /\\begin.*\\end\{matrix\}/, '' ).match( /[()[\]{}|]/g ) || [], size );
+				assert.deepEqual( tagsThePhoneSkips( saved ), [], size );
+				assert.doesNotThrow( () => temml.renderToString( phoneLatex( saved ), { throwOnError: true } ), size );
+			}
+		}
+	} );
+}
+
 test( 'palettes: the actions are commands the field has', () => {
 	const actions = MATH_PALETTES.flatMap( palette => palette.items ).filter( paletteItem => paletteItem.command );
 

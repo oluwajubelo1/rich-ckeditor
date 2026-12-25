@@ -53,7 +53,7 @@ MathLive's fonts are inside `build/ckeditor.js`, so the editor loads no fonts fr
 `src/math/ui/`:
 
 - `formulawindow.js` is the formula window and `palettes.js` its palettes (math, and chemistry first in
-  chemistry mode).
+  chemistry mode). `sizechooser.js` is the grid where the rows and columns of a matrix are picked.
 - `mathui.js` adds the toolbar buttons, double-click to edit, and the save of the window's LaTeX as MathML.
 - `formulacommand.js` inserts, changes or removes the selected formula. `wirispicture.js` reads the MathML a WIRIS
   picture carries.
@@ -61,6 +61,9 @@ MathLive's fonts are inside `build/ckeditor.js`, so the editor loads no fonts fr
 `src/math/formulaguard.js` protects formulas the editor can't place, such as a formula inside an image caption. A
 field holding one opens read-only with a message, and saving gives back exactly what was loaded. A paste that would
 lose a formula is refused.
+
+`tools/centre-arrays-loader.cjs` is a build step that corrects MathLive's drawing of a bracket beside lines, such as the
+curly bracket of a piecewise function. If a new MathLive draws them another way, the build stops there.
 
 ## Checks against real content
 

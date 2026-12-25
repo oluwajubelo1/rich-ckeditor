@@ -2,6 +2,7 @@ import { MathfieldElement, convertLatexToMarkup } from './mathlive.js';
 import { MATH_PALETTES, CHEMISTRY_PALETTE, MATH_SHORTCUTS, CHEMISTRY_SHORTCUTS, faceLatex } from './palettes.js';
 import { toFieldLatex, fromFieldLatex } from './fieldlatex.js';
 import { endsConditionOverBareArrow, followsSuperscript, makeRoomForColumn } from './fieldmodel.js';
+import SizeChooser from './sizechooser.js';
 
 import '../theme/formulawindow.css';
 
@@ -100,6 +101,7 @@ export default class FormulaWindow {
 		const { resolve } = this._session;
 
 		this._session = null;
+		this._sizes.close();
 		this._element.remove();
 
 		if ( this._returnFocus && this._returnFocus.isConnected && typeof this._returnFocus.focus === 'function' ) {
@@ -189,6 +191,9 @@ export default class FormulaWindow {
 		field.setAttribute( 'aria-label', 'Formula' );
 		element.querySelector( '.c54-formula-window__field-holder' ).appendChild( field );
 
+		this._sizes = new SizeChooser();
+		element.querySelector( '.c54-formula-window__dialog' ).appendChild( this._sizes.element );
+
 		this._element = element;
 		this._field = field;
 		this._latexInput = element.querySelector( 'textarea' );
@@ -225,7 +230,7 @@ export default class FormulaWindow {
 			const button = event.target.closest( '.c54-formula-window__item' );
 
 			if ( button ) {
-				this._usePaletteItem( this._currentPalette.items[ Number( button.dataset.index ) ] );
+				this._usePaletteItem( this._currentPalette.items[ Number( button.dataset.index ) ], button );
 			}
 		} );
 
@@ -239,12 +244,24 @@ export default class FormulaWindow {
 		this._tabs.addEventListener( 'keydown', event => this._moveBetweenTabs( event ) );
 
 		element.addEventListener( 'keydown', event => this._onKeydown( event ), true );
+		// MathLive cancels the mousedown of a press inside the field.
+		element.addEventListener( 'pointerdown', event => {
+			if ( !this._sizes.owns( event.target ) ) {
+				this._closeSizes();
+			}
+		}, true );
 
 		return element;
 	}
 
 	_onKeydown( event ) {
-		if ( event.key === 'Escape' ) {
+		const choosingSize = this._sizes.element.contains( event.target );
+
+		if ( event.key === 'Escape' && this._sizes.isOpen ) {
+			event.preventDefault();
+			event.stopPropagation();
+			this._closeSizes();
+		} else if ( event.key === 'Escape' ) {
 			// In MathLive's LaTeX-typing mode Escape belongs to the field.
 			if ( event.target === this._field && this._field.mode === 'latex' ) {
 				return;
@@ -253,13 +270,13 @@ export default class FormulaWindow {
 			event.preventDefault();
 			event.stopPropagation();
 			this.close();
-		} else if ( event.key === 'Enter' && !event.shiftKey && !event.altKey &&
+		} else if ( event.key === 'Enter' && !event.shiftKey && !event.altKey && !choosingSize &&
 			( event.target === this._field || event.ctrlKey || event.metaKey ) ) {
 			event.preventDefault();
 			event.stopPropagation();
 			this._submit();
 		} else if ( event.key === 'Tab' ) {
-			this._keepFocusInside( event );
+			this._keepFocusInside( event, choosingSize ? this._sizes.element : this._element );
 		} else if ( event.key === 'ArrowRight' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey &&
 			event.target === this._field && endsConditionOverBareArrow( this._field ) ) {
 			event.preventDefault();
@@ -268,8 +285,8 @@ export default class FormulaWindow {
 		}
 	}
 
-	_keepFocusInside( event ) {
-		const focusable = Array.from( this._element.querySelectorAll( 'button, textarea, math-field' ) )
+	_keepFocusInside( event, holder ) {
+		const focusable = Array.from( holder.querySelectorAll( 'button, input, textarea, math-field' ) )
 			.filter( element => !element.closest( '[hidden]' ) && element.getAttribute( 'tabindex' ) !== '-1' );
 		const first = focusable[ 0 ];
 		const last = focusable[ focusable.length - 1 ];
@@ -284,8 +301,13 @@ export default class FormulaWindow {
 		}
 	}
 
-	_usePaletteItem( paletteItem ) {
+	_usePaletteItem( paletteItem, button ) {
 		const field = this._field;
+
+		if ( paletteItem.insertSized ) {
+			this._chooseSize( paletteItem, button );
+			return;
+		}
 
 		if ( paletteItem.command === 'text' ) {
 			field.executeCommand( [ 'switchMode', field.mode === 'text' ? 'math' : 'text' ] );
@@ -300,6 +322,26 @@ export default class FormulaWindow {
 		}
 
 		field.focus();
+	}
+
+	_chooseSize( paletteItem, button ) {
+		if ( this._sizes.owns( button ) ) {
+			this._closeSizes();
+			return;
+		}
+
+		this._sizes.open( button, ( rows, columns ) => {
+			this._closeSizes();
+			this._field.insert( toFieldLatex( paletteItem.insertSized( rows, columns ) ), INSERT_OPTIONS );
+			this._field.focus();
+		} );
+	}
+
+	_closeSizes() {
+		if ( this._sizes.isOpen ) {
+			this._sizes.close();
+			this._field.focus();
+		}
 	}
 
 	// An item placed after what is before the cursor, such as a state, goes after a charge as WIRIS put it,
@@ -326,6 +368,7 @@ export default class FormulaWindow {
 	_showPalette( id ) {
 		const palette = this._palettes.find( candidate => candidate.id === id ) || this._palettes[ 0 ];
 
+		this._sizes.close();
 		this._currentPalette = palette;
 
 		for ( const tab of this._tabs.children ) {
@@ -338,7 +381,8 @@ export default class FormulaWindow {
 		this._palette.setAttribute( 'aria-label', palette.label );
 		this._palette.innerHTML = palette.items.map( ( paletteItem, index ) => `
 			<button type="button" class="c54-formula-window__item" data-index="${ index }" tabindex="-1"
-				title="${ escapeHtml( paletteItem.title ) }" aria-label="${ escapeHtml( paletteItem.title ) }">
+				title="${ escapeHtml( paletteItem.title ) }" aria-label="${ escapeHtml( paletteItem.title ) }"
+				${ paletteItem.insertSized ? 'aria-haspopup="dialog" aria-expanded="false"' : '' }>
 				${ drawFace( paletteItem ) }
 			</button>` ).join( '' );
 
@@ -397,7 +441,9 @@ function fitFaces( palette ) {
 			continue;
 		}
 
-		const scale = Math.min( 1, ( button.clientWidth - 6 ) / face.scrollWidth, ( button.clientHeight - 4 ) / face.scrollHeight );
+		const { paddingLeft, paddingRight } = getComputedStyle( button );
+		const width = button.clientWidth - parseFloat( paddingLeft ) - parseFloat( paddingRight ) - 2;
+		const scale = Math.min( 1, width / face.scrollWidth, ( button.clientHeight - 4 ) / face.scrollHeight );
 
 		if ( scale < 1 ) {
 			face.style.transform = `scale(${ scale.toFixed( 3 ) })`;
