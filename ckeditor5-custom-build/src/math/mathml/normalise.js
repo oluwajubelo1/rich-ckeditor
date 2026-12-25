@@ -1,5 +1,7 @@
 import { CHEMISTRY_CLASS, MATHML_NAMESPACE, escapeAttribute } from './markup.js';
-import { FUNCTION_NAMES, INVISIBLE, PHONE_SIGNS, WORDS_WITH_FUNCTION_NAMES, splitAlphanumeric } from './symbols.js';
+import {
+	FUNCTION_NAMES, INVISIBLE, KEPT_BLANK, PHONE_SIGNS, WORDS_WITH_FUNCTION_NAMES, splitAlphanumeric
+} from './symbols.js';
 
 const TOKENS = new Set( [ 'mi', 'mn', 'mo', 'mtext', 'ms' ] );
 const SCRIPTED = new Set( [ 'mfrac', 'msup', 'msub', 'msubsup', 'munder', 'mover', 'munderover', 'mroot' ] );
@@ -997,15 +999,15 @@ function phoneRow( nodes ) {
 		}
 
 		if ( isBlank( node ) && phoneNeedsBlank( nodes, index ) ) {
-			return [ token( 'mo', '\u2062\u00a0\u2062' ) ];
+			return [ token( 'mo', KEPT_BLANK ) ];
 		}
 
 		return shaped;
 	} );
 }
 
-// The phone trims what a token holds, so a blank is lost and words run together: Massofload. Invisible marks on both
-// sides keep it. Of several blanks one is enough, and beside = or sin the phone leaves space itself.
+// The phone trims what a token holds, so a blank is lost and words run together: Massofload. Of several blanks one is
+// enough, and beside = or sin the phone leaves space itself.
 function phoneNeedsBlank( nodes, index ) {
 	const previous = nodes[ index - 1 ];
 	const next = nodes.slice( index ).find( node => !isBlank( node ) );

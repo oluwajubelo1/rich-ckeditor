@@ -3,18 +3,11 @@ import assert from 'node:assert/strict';
 
 import { MATH_PALETTES, CHEMISTRY_PALETTE, MATH_SHORTCUTS, insertedLatex } from '../src/math/ui/palettes.js';
 import { latexToMathml } from '../src/math/mathml/from-latex.js';
-import { document } from './support/dom.mjs';
+import { parseHtml } from './support/dom.mjs';
 import temml from 'temml';
 
 import { partsMissing, phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
-const parseHtml = html => {
-	const holder = document.createElement( 'div' );
-
-	holder.innerHTML = html;
-
-	return holder;
-};
 const save = ( latex, chemistry ) => latexToMathml( latex, { chemistry, parseHtml } );
 const PALETTES = [ ...MATH_PALETTES.map( palette => [ palette, false ] ), [ CHEMISTRY_PALETTE, true ] ];
 const MATRIX_COMMANDS = [ 'addRowAfter', 'addColumnAfter', 'removeRow', 'removeColumn' ];

@@ -6,8 +6,11 @@ admin installs today, but formulas are handled by our own plugin.
 Formulas are saved as MathML, the way WIRIS saves them, so the phone app, the desktop app and the website keep
 drawing them the way they do now. A few shapes differ where the phone app can't draw what WIRIS saves: growing
 round brackets, isotopes, lines one under the other, boxes, hats and lines under, blanks between words, cosec, the
-mark after sin or log, and the signs % $ & _ (`forPhones` in `normalise.js`). A formula you open and save without
-editing keeps its MathML exactly as it was.
+mark after sin or log, and the signs % $ & _ (`forPhones` in `normalise.js`).
+
+A formula you don't edit keeps its MathML exactly as it was, unless the phone app can't show it properly: one pasted
+from a web page, for example, shows as nothing. That one is rewritten when the text is opened or the formula is pasted
+(`repair.js`), and only if it stays the same formula.
 
 The toolbar's Math and Chemistry buttons (also under the names `mathType` and `chemType`, so the admin's toolbar
 config works unchanged) open the formula window: a MathLive field with palettes and a LaTeX view. Double-click a
@@ -41,6 +44,7 @@ MathLive's fonts are inside `build/ckeditor.js`, so the editor loads no fonts fr
 - `from-latex.js` turns LaTeX back into MathML with Temml.
 - `normalise.js` rewrites that MathML into the shapes WIRIS saves and the phone app can draw. With `canonical: true`
   it also gives two formulas that draw the same the same text, which is how the checks below compare them.
+- `repair.js` finds the saved formulas the phone app can't show properly and rewrites those.
 - `symbols.js` holds the character tables.
 - `display.js` builds what the editor shows for a saved formula. Chrome draws only MathML Core, so brackets saved
   as `<mfenced>`, line breaks, boxes, table lines and similar parts are rebuilt from parts it draws. Only MathML

@@ -4,6 +4,7 @@ import { toWidget } from '@ckeditor/ckeditor5-widget/src/utils';
 
 import { buildMathml, splitMathml, isChemistry } from './mathml/markup.js';
 import { displayMathml } from './mathml/display.js';
+import { repairForPhones } from './mathml/repair.js';
 
 import './theme/display.css';
 import './theme/math.css';
@@ -27,16 +28,17 @@ export default class MathEditing extends Plugin {
 			allowAttributes: [ 'mathml' ]
 		} );
 
-		// The formula's own markup is kept as one raw string so saving never rewrites a formula nobody edited.
+		// The formula's own markup is kept as one raw string, so saving rewrites a formula nobody edited only when the
+		// phone app can't show it as it is.
 		editor.data.registerRawContentMatcher( { name: 'math' } );
 
 		editor.conversion.for( 'upcast' ).elementToElement( {
 			view: { name: 'math' },
 			model: ( viewElement, { writer } ) => writer.createElement( MATH_MODEL_ELEMENT, {
-				mathml: buildMathml(
+				mathml: repairForPhones( buildMathml(
 					Object.fromEntries( viewElement.getAttributes() ),
 					viewElement.getCustomProperty( '$rawContent' ) || ''
-				)
+				) )
 			} ),
 			converterPriority: 'high'
 		} );

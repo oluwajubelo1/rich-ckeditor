@@ -4,19 +4,12 @@ import assert from 'node:assert/strict';
 import { latexToMathml } from '../src/math/mathml/from-latex.js';
 import { mathmlToLatex } from '../src/math/mathml/to-latex.js';
 import { normaliseMathml } from '../src/math/mathml/normalise.js';
-import { document, parseMath } from './support/dom.mjs';
+import { parseHtml, parseMath } from './support/dom.mjs';
 import temml from 'temml';
 
 import { partsMissing, phoneLatex, tagsThePhoneSkips } from './support/phone.mjs';
 
 const NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
-const parseHtml = html => {
-	const holder = document.createElement( 'div' );
-
-	holder.innerHTML = html;
-
-	return holder;
-};
 const save = ( latex, options = {} ) => latexToMathml( latex, { parseHtml, ...options } );
 const wiris = ( inner, attributes = '' ) => `<math ${ NS }${ attributes }>${ inner }</math>`;
 const letters = word => Array.from( word, letter => `<mi>${ letter }</mi>` ).join( '' );
