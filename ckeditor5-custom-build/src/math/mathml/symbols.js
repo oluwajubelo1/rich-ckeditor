@@ -36,6 +36,9 @@ export const FUNCTION_NAMES = new Set( [
 // whole formula. Their full-width forms are ordinary characters there and look the same.
 export const PHONE_SIGNS = new Map( [ [ '%', '％' ], [ '$', '＄' ], [ '&', '＆' ], [ '_', '＿' ] ] );
 
+// A blank the phone app would trim away, kept by an invisible times on both sides.
+export const KEPT_BLANK = '\u2062\u00a0\u2062';
+
 // Words WIRIS saved with a function name as one symbol: Distance as D i s tan c e. These are all the ones in saved
 // formulas. "cos t" is real maths, so cost counts only beside the words it was saved with.
 export const WORDS_WITH_FUNCTION_NAMES = new RegExp( `(?:^|[^A-Za-z])(?:${ [

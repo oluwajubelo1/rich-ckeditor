@@ -298,6 +298,18 @@ test( 'a copied formula is put on the clipboard exactly as saved, and pastes bac
 	assert.equal( await data(), `<p>Other question:&nbsp;${ WIRIS_FORMULA }</p>` );
 } );
 
+test( 'a formula pasted from a web page is saved in a form the phone app can show', async () => {
+	await load( '<p>Force:&nbsp;</p>' );
+	await clipboard( 'paste', `<p><math ${ NS }><semantics><mrow><mi>F</mi><mo>=</mo><mi>m</mi><mi>a</mi></mrow>` +
+		'<annotation encoding="application/x-tex">F = ma</annotation></semantics></math></p>' );
+
+	assert.equal( await data(), `<p>Force:&nbsp;<math ${ NS }><mi>F</mi><mo>=</mo><mi>m</mi><mi>a</mi></math></p>` );
+
+	await page.evaluate( () => window.editor.execute( 'undo' ) );
+
+	assert.equal( await data(), '<p>Force:&nbsp;</p>' );
+} );
+
 test( 'text with a formula the editor cannot place is kept exactly as loaded, with editing switched off', async () => {
 	await load( UNPLACEABLE );
 
