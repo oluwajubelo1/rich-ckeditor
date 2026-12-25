@@ -102,6 +102,17 @@ async function typeKeys( ...keys ) {
 
 const LINED_TABLE_ITEM = 'Table with a line under the first row (shown after saving)';
 
+const sizeCell = ( rows, columns ) => `${ WINDOW }__size-cell[data-rows="${ rows }"][data-columns="${ columns }"]`;
+const sizeGridOpen = () => page.$eval( `${ WINDOW }__sizes`, grid => !grid.hidden );
+const sizeNumbers = () => page.$$eval( `${ WINDOW }__sizes input`, inputs => inputs.map( input => input.value ) );
+
+async function pickSize( rows, columns ) {
+	await page.click( sizeCell( rows, columns ) );
+	await fieldFocused();
+}
+
+const EMPTY = '\\placeholder{}';
+
 async function doubleClick( selector ) {
 	await page.click( `.ck-content ${ selector }`, { count: 2 } );
 	await page.waitForSelector( `${ WINDOW } math-field` );
@@ -411,6 +422,148 @@ test( 'the strike-through saves as a plain strike', async () => {
 	await page.keyboard.press( 'Enter' );
 
 	assert.equal( await data(), `<p>A<math ${ NS }><menclose notation="horizontalstrike"><mi>I</mi><mi>I</mi></menclose></math></p>` );
+} );
+
+test( 'the rows and columns of a matrix in round brackets are picked on a grid', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', 'Matrix with round brackets' );
+	await page.hover( sizeCell( 2, 3 ) );
+
+	assert.deepEqual( await sizeNumbers(), [ '2', '3' ] );
+	assert.equal( await page.$$eval( `${ WINDOW }__size-cell_picked`, cells => cells.length ), 6 );
+
+	await pickSize( 2, 3 );
+
+	assert.equal( await sizeGridOpen(), false );
+
+	await typeKeys( '1', 'Tab', '2', 'Tab', '3', 'Tab', '4', 'Tab', '5', 'Tab', '6' );
+	await page.keyboard.press( 'Enter' );
+
+	const cells = numbers => `<mtr>${ numbers.map( number => `<mtd><mn>${ number }</mn></mtd>` ).join( '' ) }</mtr>`;
+
+	assert.equal( await data(), `<p>A<math ${ NS }><mfenced open="" close=""><mrow><mstyle><mo>(</mo></mstyle><mtable>` +
+		`${ cells( [ 1, 2, 3 ] ) }${ cells( [ 4, 5, 6 ] ) }</mtable><mstyle><mo>)</mo></mstyle></mrow></mfenced></math></p>` );
+} );
+
+test( 'the rows and columns can be typed, and Enter adds the matrix without saving the formula', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', 'Matrix with curly brackets' );
+	await page.hover( sizeCell( 5, 5 ) );
+	await typeKeys( '3', 'Tab', '1' );
+	await page.keyboard.press( 'Enter' );
+	await fieldFocused();
+
+	assert.equal( await windowOpen(), true );
+	assert.equal( await windowLatex(), `\\left\\{\\begin{matrix}${ EMPTY }\\\\ ${ EMPTY }\\\\ ${ EMPTY }\\end{matrix}\\right\\}` );
+} );
+
+test( 'a matrix larger than the formula field can hold is not added', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', 'Table without brackets' );
+	await typeKeys( '2', 'Tab', '11' );
+	await page.keyboard.press( 'Enter' );
+
+	assert.equal( await sizeGridOpen(), true );
+	assert.equal( await windowLatex(), '' );
+	assert.deepEqual( dialogs, [] );
+} );
+
+test( 'a matrix goes where the cursor was, and what is selected goes in its first box', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await typeKeys( 'ab' );
+	await page.keyboard.press( 'ArrowLeft' );
+	await usePalette( 'Matrices', 'Matrix with square brackets' );
+	await pickSize( 1, 1 );
+
+	assert.equal( await windowLatex(), `a\\left[\\begin{matrix}${ EMPTY }\\end{matrix}\\right]b` );
+
+	await typeLatex( 'xy' );
+	await page.focus( `${ WINDOW } math-field` );
+	await page.evaluate( selector => document.querySelector( selector ).select(), `${ WINDOW } math-field` );
+	await usePalette( 'Matrices', 'Matrix with bars (determinant)' );
+	await pickSize( 1, 2 );
+	// The LaTeX view hears of a change in the field a moment later.
+	await page.waitForFunction( selector => document.querySelector( selector ).value.includes( 'matrix' ), {}, `${ WINDOW }__latex textarea` );
+
+	assert.equal( await windowLatex(), `\\left|\\begin{matrix}xy & ${ EMPTY }\\end{matrix}\\right|` );
+} );
+
+test( 'the grid closes on Esc before the window does, on its own button and on a click elsewhere', async () => {
+	const button = `${ WINDOW }__item[aria-label="Matrix with round brackets"]`;
+
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', 'Matrix with round brackets' );
+
+	assert.equal( await page.$eval( button, element => element.getAttribute( 'aria-expanded' ) ), 'true' );
+
+	await page.keyboard.press( 'Escape' );
+	await fieldFocused();
+
+	assert.deepEqual( [ await sizeGridOpen(), await windowOpen() ], [ false, true ] );
+	assert.equal( await page.$eval( button, element => element.getAttribute( 'aria-expanded' ) ), 'false' );
+
+	for ( const elsewhere of [ button, `${ WINDOW }__title`, `${ WINDOW } math-field` ] ) {
+		await page.click( button );
+		await page.click( elsewhere );
+		await fieldFocused();
+
+		assert.equal( await sizeGridOpen(), false, elsewhere );
+	}
+
+	await typeKeys( 'x' );
+	await page.click( button );
+	await page.click( `${ WINDOW }__item[aria-label="Matrix with square brackets"]` );
+	await pickSize( 1, 1 );
+
+	assert.equal( await windowLatex(), `x\\left[\\begin{matrix}${ EMPTY }\\end{matrix}\\right]` );
+
+	await page.keyboard.press( 'Escape' );
+
+	assert.equal( await windowOpen(), false );
+} );
+
+test( 'Tab goes round the rows, the columns and Add while the grid is open', async () => {
+	const focused = () => page.evaluate( () => document.activeElement.name || document.activeElement.textContent );
+
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+	await usePalette( 'Matrices', 'Matrix with round brackets' );
+
+	const visited = [ await focused() ];
+
+	for ( let step = 0; step < 3; step++ ) {
+		await page.keyboard.press( 'Tab' );
+		visited.push( await focused() );
+	}
+
+	assert.deepEqual( visited, [ 'rows', 'columns', 'Add', 'rows' ] );
+} );
+
+test( 'a bracket stands level with the lines beside it', async () => {
+	await load( '<p>A</p>' );
+	await clickButton( 'Math formula' );
+
+	for ( const latex of [
+		'\\left\\{\\begin{array}{l}x\\\\ y\\end{array}\\right.', '\\left(\\begin{array}{c|c}1&2\\\\ 3&4\\\\ 5&6\\end{array}\\right)'
+	] ) {
+		await typeLatex( latex );
+
+		const tilt = await page.$eval( `${ WINDOW } math-field`, async field => {
+			await new Promise( resolve => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) );
+
+			const boxes = selector => [ ...field.shadowRoot.querySelectorAll( selector ) ].map( part => part.getBoundingClientRect() );
+			const middle = parts => ( Math.min( ...parts.map( part => part.top ) ) + Math.max( ...parts.map( part => part.bottom ) ) ) / 2;
+
+			return Math.abs( middle( boxes( '.ML__open' ) ) - middle( boxes( '.ML__mtable .ML__mathit, .ML__mtable .ML__cmr' ) ) );
+		} );
+
+		assert.ok( tilt < 5, `${ latex }: ${ tilt } px` );
+	}
 } );
 
 test( 'a table with a line under the first row keeps every entry and the line, and grows by rows and columns', async () => {

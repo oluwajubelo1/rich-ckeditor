@@ -74,6 +74,10 @@ module.exports = {
                 resolve: { fullySpecified: false }
             },
             {
+                test: /[\\/]mathlive(\.min)?\.mjs$/,
+                loader: path.resolve(__dirname, 'tools', 'centre-arrays-loader.cjs')
+            },
+            {
                 test: /\.svg$/,
                 use: ['raw-loader']
             },
